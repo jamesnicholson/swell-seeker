@@ -2,9 +2,12 @@
 
 Pixel-art surfing prototype for the browser (Android first). Milestone 1 of a surfing exploration RPG: the wave and the surfing only.
 
+Play: https://jamesnicholson.github.io/swell-seeker/
+
     npm install
     node build.mjs --serve   # http://localhost:5195, rebuilds on every refresh
     node build.mjs           # dist/index.html, one self-contained file
+    npm run deploy           # build and put it on the live site (gh-pages branch)
     npm test                 # bots play the game through the real inputs
 
 ## Controls
@@ -17,6 +20,8 @@ Pixel-art surfing prototype for the browser (Android first). Milestone 1 of a su
 
 Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
 closes on the surfer. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
+
+On a phone, taps and quick swipes on the left also paddle. Upright and sideways both work.
 
 The stick points where the board should go. Let go and the surfer trims on their own.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.

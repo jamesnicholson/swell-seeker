@@ -1,7 +1,9 @@
 import * as SH from './shaders.js';
 import { ROWS } from '../wave/profile.js';
 import { COLS, STRIDE } from '../wave/wave.js';
-export const VIEW_H = 270;
+export const VIEW_H = 270, VIEW_W = 300;
+// Sideways: 270 pixels high, as wide as the screen. Upright: 300 wide and as tall as the screen, same pixel scale, more sky and sea.
+export function viewSize(cw, ch) { const a = cw > 0 && ch > 0 ? cw / ch : 16 / 9; return a >= VIEW_W / VIEW_H ? { w: Math.round(VIEW_H * Math.min(2.4, a) / 2) * 2, h: VIEW_H } : { w: VIEW_W, h: Math.round(VIEW_W / Math.max(.42, a) / 2) * 2 }; }
 
 function noiseTexture(gl) { // R streaky fbm, G finer fbm, B foam cell walls, A soft cloud. All tile.
   const N = 256, out = new Uint8Array(N * N * 4); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -41,9 +43,13 @@ export class Renderer {
     this.parts = vao(() => { this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, 2000 * 32, gl.DYNAMIC_DRAW); attr([4, 4], 8); });
     this.tex = {}; this.cam = { x: 0, y: 2, z: 12, yaw: .4, pitch: 0 }; this.vp = new Float32Array(16); this.resize();
   }
-  resize() { const a = Math.min(2.4, Math.max(1.2, innerWidth / innerHeight)); this.h = VIEW_H; this.w = Math.round(VIEW_H * a / 2) * 2; this.canvas.width = this.w; this.canvas.height = this.h; }
+  // Called every frame: an embedded page can start at 0x0 and grow without ever sending a resize event.
+  resize() {
+    const cw = this.canvas.clientWidth || innerWidth || 0, ch = this.canvas.clientHeight || innerHeight || 0; if (this.w && (!cw || !ch || cw === this.cw && ch === this.ch)) return;
+    this.cw = cw; this.ch = ch; const { w, h } = viewSize(cw, ch); this.w = w; this.h = h; this.canvas.width = w; this.canvas.height = h;
+  }
   camera(c, dir) { // right-handed view, mirrored on x when the wave peels the other way
-    this.cam = c; this.dir = dir; const tanY = this.tanY = Math.tan(c.fov / 2), asp = this.w / this.h, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    this.cam = c; this.dir = dir; const tanY = this.tanY = Math.tan(c.fov / 2) * this.h / VIEW_H, asp = this.w / this.h, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
     const R = [cy, 0, -sy], F = [-sy * cp, sp, -cy * cp], U = [sy * sp, cp, cy * sp]; Object.assign(this, { R, F, U });
     const n = .3, f = 1200, d = v => v[0] * c.x + v[1] * c.y + v[2] * c.z, X = dir / (tanY * asp), Y = 1 / tanY, A = (f + n) / (f - n), B = -2 * f * n / (f - n), V = this.vp;
     for (let i = 0; i < 3; i++) { V[i * 4] = R[i] * X; V[i * 4 + 1] = U[i] * Y; V[i * 4 + 2] = F[i] * A; V[i * 4 + 3] = F[i]; }
@@ -52,7 +58,7 @@ export class Renderer {
   project(x, y, z) { const V = this.vp, w = V[3] * x + V[7] * y + V[11] * z + V[15]; return { x: ((V[0] * x + V[4] * y + V[8] * z + V[12]) / w * .5 + .5) * this.w, y: (.5 - (V[1] * x + V[5] * y + V[9] * z + V[13]) / w * .5) * this.h, w, d: (V[2] * x + V[6] * y + V[10] * z + V[14]) / w }; }
   use(P, g) { const gl = this.gl, u = P.u; gl.useProgram(P.p); const f = (k, v) => u[k] && gl.uniform1f(u[k], v);
     f('uT', g.time); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0);
-    if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
+    if (u.uSurf) gl.uniform4f(u.uSurf, ...(g.surf || [0, 0, 0, 0])); if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
   draw(g) {
     const gl = this.gl, P = this.P; gl.viewport(0, 0, this.w, this.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.noise);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);

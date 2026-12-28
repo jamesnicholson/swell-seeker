@@ -17,7 +17,8 @@ export class Hud {
     if (s.mode === 'water') this.lineup(game, r, s, w, W, H);
     if (s.state === S.CATCH) this.popRing(r, s, W, H, input.touch);
     if (input.touch) { const B = input.layout(), air = s.mode === 'air', wet = s.mode === 'water'; this.btn(B.a, wet ? 'PADDLE' : s.state === S.CATCH ? 'POP UP' : 'PUMP', input.btn.a.size || s.state === S.CATCH && Math.abs(s.popOff) < s.perfect); this.btn(B.b, air ? 'GRAB' : wet ? 'DUCK' : 'STALL', input.btn.b.size); const k = input.stick; if (k) { this.btn({ x: Math.round(k.ox), y: Math.round(k.oy), r: 26 }, '', 0); this.btn({ x: Math.round(k.ox + k.x * 26), y: Math.round(k.oy - k.y * 26), r: 9 }, '', 1); } }
-    else if (game.time < 20 && !app.shots) text(c, s.mode === 'air' || s.mode === 'catch' ? '' : wet0 ? 'ARROWS PADDLE   TAP SPACE TO PADDLE HARDER' : 'ARROWS STEER   SPACE PUMP   SHIFT STALL/GRAB', W / 2, H - 40, CREAM, 1, .5);
+    if (input.touch && s.mode === 'water' && game.time < 25 && !app.shots) text(c, 'SWIPE OR TAP TO PADDLE', W / 2, H - 42, CREAM, 1, .5);
+    if (!input.touch && game.time < 20 && !app.shots) text(c, s.mode === 'air' || s.mode === 'catch' ? '' : wet0 ? 'ARROWS PADDLE   TAP SPACE TO PADDLE HARDER' : 'ARROWS STEER   SPACE PUMP   SHIFT STALL/GRAB', W / 2, H - 40, CREAM, 1, .5);
     for (const [i, t, f] of [[0, 'DEV', () => app.panel.toggle()], [1, app.paused ? 'PLAY' : 'PAUSE', () => { app.paused = !app.paused; }], [2, 'RESTART', () => app.game.restart()]]) { const x = W - 8 - [0, 32, 74][i], tw = text(c, t, x, 10, i === 1 && app.paused ? GOLD : 'rgba(255,246,220,.8)', 1, 1); this.menu.push({ x0: x - tw - 6, x1: x + 4, y1: 28, f }); }
     if (app.paused) text(c, 'PAUSED', W / 2, H / 2 - 20, CREAM, 3, .5); if (app.slow < 1) text(c, 'SLOW-MO', W - 8, 24, GOLD, 1, 1);
     if (app.debug) this.debug(app);

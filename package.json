@@ -1,3 +1,14 @@
-{ "name": "swell-seeker", "private": true, "version": "0.1.0", "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.js" },
-  "devDependencies": { "esbuild": "^0.25.0" } }
+{
+  "name": "swell-seeker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.js",
+    "deploy": "node build.mjs && sh deploy.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
