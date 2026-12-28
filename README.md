@@ -21,7 +21,7 @@ Play: https://jamesnicholson.github.io/swell-seeker/
 Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
 closes on the surfer. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
 
-On a phone, taps and quick swipes on the left also paddle. Upright and sideways both work.
+On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pump, or grab in the air. The buttons do the same jobs. Upright and sideways both work.
 
 The stick points where the board should go. Let go and the surfer trims on their own.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.

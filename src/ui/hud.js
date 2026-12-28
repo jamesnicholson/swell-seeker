@@ -17,7 +17,8 @@ export class Hud {
     if (s.mode === 'water') this.lineup(game, r, s, w, W, H);
     if (s.state === S.CATCH) this.popRing(r, s, W, H, input.touch);
     if (input.touch) { const B = input.layout(), air = s.mode === 'air', wet = s.mode === 'water'; this.btn(B.a, wet ? 'PADDLE' : s.state === S.CATCH ? 'POP UP' : 'PUMP', input.btn.a.size || s.state === S.CATCH && Math.abs(s.popOff) < s.perfect); this.btn(B.b, air ? 'GRAB' : wet ? 'DUCK' : 'STALL', input.btn.b.size); const k = input.stick; if (k) { this.btn({ x: Math.round(k.ox), y: Math.round(k.oy), r: 26 }, '', 0); this.btn({ x: Math.round(k.ox + k.x * 26), y: Math.round(k.oy - k.y * 26), r: 9 }, '', 1); } }
-    if (input.touch && s.mode === 'water' && game.time < 25 && !app.shots) text(c, 'SWIPE OR TAP TO PADDLE', W / 2, H - 42, CREAM, 1, .5);
+    if (input.touch) { const now = performance.now(); for (const m of input.marks) { const a = (now - m.t) / 380; if (a < 1) { c.fillStyle = a < .5 ? CREAM : TEAL; const R = 5 + a * 15; for (let i = 0; i < 40; i++) c.fillRect(Math.round(m.x + Math.cos(i / 6.366) * R), Math.round(m.y + Math.sin(i / 6.366) * R), 1, 1); } } // every touch leaves a ring
+      if (!app.shots) { this.taught ||= {}; const m = s.riding ? 'ride' : s.mode, tip = { water: 'SWIPE OR TAP ANYWHERE TO PADDLE', ride: 'DRAG TO STEER - TAP TO PUMP', air: 'SWIPE TO SPIN - TAP TO GRAB' }[m]; if (tip && (this.taught[m] || 0) < (m === 'air' ? 4 : 9)) { this.taught[m] = (this.taught[m] || 0) + dt; text(c, tip, W / 2, H - 42, CREAM, 1, .5); } } }
     if (!input.touch && game.time < 20 && !app.shots) text(c, s.mode === 'air' || s.mode === 'catch' ? '' : wet0 ? 'ARROWS PADDLE   TAP SPACE TO PADDLE HARDER' : 'ARROWS STEER   SPACE PUMP   SHIFT STALL/GRAB', W / 2, H - 40, CREAM, 1, .5);
     for (const [i, t, f] of [[0, 'DEV', () => app.panel.toggle()], [1, app.paused ? 'PLAY' : 'PAUSE', () => { app.paused = !app.paused; }], [2, 'RESTART', () => app.game.restart()]]) { const x = W - 8 - [0, 32, 74][i], tw = text(c, t, x, 10, i === 1 && app.paused ? GOLD : 'rgba(255,246,220,.8)', 1, 1); this.menu.push({ x0: x - tw - 6, x1: x + 4, y1: 28, f }); }
     if (app.paused) text(c, 'PAUSED', W / 2, H / 2 - 20, CREAM, 3, .5); if (app.slow < 1) text(c, 'SLOW-MO', W - 8, 24, GOLD, 1, 1);
@@ -35,7 +36,7 @@ export class Hud {
   popRing(r, s, W, H, touch) { // a ring closes on the surfer: press as it meets the inner circle
     const c = this.c, q = r.project(s.x, s.y + .5, s.z), d = s.popOff, hot = Math.abs(d) <= s.perfect, R0 = 17, ring = (R, col, n) => { c.fillStyle = col; for (let a = 0; a < n; a++) c.fillRect(Math.round(q.x + Math.cos(a / n * 6.2832) * R), Math.round(q.y + Math.sin(a / n * 6.2832) * R), 1, 1); };
     ring(R0 + 1, INK, 130); ring(R0, hot ? GOLD : CREAM, 120); if (hot) ring(R0 - 1, GOLD, 120); if (d < 0) { const R = R0 - d * 46; ring(R + 1, INK, 420); ring(R, hot ? GOLD : TEAL, 420); }
-    text(c, hot || d > 0 ? 'NOW!' : 'WAIT FOR THE RING', W / 2, H - 34, hot ? GOLD : d > 0 ? CORAL : CREAM, hot || d > 0 ? 2 : 1, .5); text(c, touch ? 'TAP POP UP' : 'SPACE TO POP UP', W / 2, H - 12, CREAM, 1, .5);
+    text(c, hot || d > 0 ? 'NOW!' : 'WAIT FOR THE RING', W / 2, H - 34, hot ? GOLD : d > 0 ? CORAL : CREAM, hot || d > 0 ? 2 : 1, .5); text(c, touch ? 'TAP ANYWHERE TO POP UP' : 'SPACE TO POP UP', W / 2, H - 12, CREAM, 1, .5);
   }
   tap(p) { const m = this.menu && this.menu.find(m => p.x >= m.x0 && p.x <= m.x1 && p.y <= m.y1); if (m) m.f(); return !!m; }
   debug({ game, r }) {

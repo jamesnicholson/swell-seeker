@@ -6,7 +6,7 @@ class App {
   constructor() {
     this.cfg = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const g in o) for (const k in o[g]) if (k in this.cfg[g] && Number.isFinite(o[g][k])) this.cfg[g][k] = o[g][k]; } catch {}
     this.r = new Renderer($('gl')); this.game = new Game(this.cfg); this.fx = new Particles(); this.actor = new Actor(); this.audio = new Audio(); this.input = new Input($('hud'), this.r); this.hud = new Hud($('hud')); this.slow = 1; this.paused = false; this.acc = 0; this.shake = 0; this.flash = 0; this.cam = null; this.v = { wave: this.game.wave, sprites: [] };
-    this.panel = new DevPanel($('dev'), this); this.input.swimming = () => { const m = this.game.surfer.mode; return m === 'water' || m === 'catch'; }; this.input.onTap = p => { this.audio.start(); return this.hud.tap(p); };
+    this.panel = new DevPanel($('dev'), this); this.input.mode = () => this.game.surfer.mode; this.input.onTap = p => { this.audio.start(); return this.hud.tap(p); };
     this.input.onKey = k => { this.audio.start(); if (k === 'KeyP') this.paused = !this.paused; if (k === 'KeyR') this.game.restart(); if (k === 'KeyN') this.game.restart(); if (k === 'KeyM') this.muted = !this.muted; if (k === 'KeyB') this.debug = !this.debug; if (k === 'KeyT') this.slow = this.slow < 1 ? 1 : .25; if (k === 'Backquote' || k === 'Tab') this.panel.toggle(); };
     document.addEventListener('visibilitychange', () => { this.last = 0; });
   }
