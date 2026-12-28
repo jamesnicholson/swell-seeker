@@ -1,7 +1,8 @@
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D uNoise; uniform float uT, uScroll, uTube, uH, uClose; uniform vec3 uCam; uniform float uDir; uniform vec4 uSurf;
-const vec3 SUN = normalize(vec3(-.06,.155,-1.));
+uniform sampler2D uNoise; uniform float uT, uScroll, uTube, uH, uClose; uniform vec3 uCam; uniform float uDir; uniform vec4 uSurf; uniform vec3 uSun; uniform float uTall;
+#define SUN uSun
+#define SUNAZ atan(uSun.x,-uSun.z)
 float bayer(vec2 p){ ivec2 i=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i.y*4+i.x])+.5)/16.-.5; }
 const vec3 W[12]=vec3[12](vec3(4,16,42),vec3(5,28,64),vec3(6,44,88),vec3(8,63,112),vec3(9,85,134),vec3(12,110,153),vec3(20,137,168),vec3(38,164,180),vec3(74,190,190),vec3(120,214,200),vec3(172,234,212),vec3(222,250,232));
 const vec3 F[7]=vec3[7](vec3(44,98,138),vec3(78,136,170),vec3(118,172,196),vec3(162,206,218),vec3(204,231,234),vec3(236,248,244),vec3(255,255,255));
@@ -56,6 +57,8 @@ void main(){
   v+=(st-.5)*.34*mix(.6,1.,hh)+(st2-.5)*.13+(chop-.5)*.10;
   float thin=smoothstep(.52,1.,hh)*exp(-pow((age+.25)/1.5,2.))*(1.-outer); v+=thin*.27;            // sun through the lip
   v+=pow(1.-ndv,3.)*.16;
+  // upright view faces the sun: light pours through the top of the wave, in shafts that follow the ribs
+  float back=uTall*pow(max(dot(-Vw,normalize(SUN*vec3(1.,.55,1.))),0.),5.)*(1.-outer)*smoothstep(.34,.95,hh)*smoothstep(-5.,-.6,age); v+=back*(.10+.34*smoothstep(.42,.72,st));
   // --- barrel interior
   float in_=smoothstep(5.,7.5,row)*(1.-smoothstep(13.,13.4,row))*smoothstep(.12,.75,age)*(1.-smoothstep(close-.1,close+.5,age))*hol;
   float deep=smoothstep(.2,close+.1,age);
@@ -108,7 +111,7 @@ const vec3 S[9]=vec3[9](vec3(255,226,176),vec3(255,206,160),vec3(246,190,166),ve
 void main(){
   vec2 fc=gl_FragCoord.xy; vec3 r=normalize(uRay*vec3(v.x*uFoc.x*uDir,v.y*uFoc.y,-1.));
   float az=atan(r.x,-r.z), el=r.y;
-  if(el<-.0005){ float d=uCam.y/-r.y; vec3 HZ=mix(vec3(84,146,178),vec3(236,184,156),smoothstep(.5,.0,abs(az+.06)))/255.; vec3 p=uCam+r*d; o=vec4(d>900.?HZ:mix(seaCol(p,d,fc),HZ,step(.6+bayer(fc)*.6,smoothstep(120.,620.,d))),1.); return; }
+  if(el<-.0005){ float d=uCam.y/-r.y; vec3 HZ=mix(vec3(84,146,178),vec3(236,184,156),smoothstep(.5,.0,abs(az-SUNAZ)))/255.; vec3 p=uCam+r*d; o=vec4(d>900.?HZ:mix(seaCol(p,d,fc),HZ,step(.6+bayer(fc)*.6,smoothstep(120.,620.,d))),1.); return; }
   float sd=acos(clamp(dot(r,SUN),-1.,1.)), by=bayer(fc);
   float s=pow(el,.60)*13.5-exp(-sd*2.2)*2.4; vec3 c=S[int(clamp(floor(s+by*.34),0.,8.))]/255.;
   // sun: hard disc, two stepped halos
@@ -138,7 +141,7 @@ void main(){
   if(el<hill){ float k=texture(uNoise,vec2(az*5.,el*13.)).a+(el/hill)*.35-.12; c=k>.78?vec3(126,176,122)/255.:k>.60?vec3(78,142,112)/255.:k>.42?vec3(48,108,104)/255.:vec3(34,80,92)/255.; if(el<.0052) c=vec3(244,214,164)/255.; }
   // gulls
   for(int i=0;i<4;i++){ float I=float(i), t=uT*(.011+.003*I)+I*.41; vec2 b=vec2(mix(.75,-1.3,fract(t*.35+I*.23)),.19+.035*sin(t*5.+I)+.022*I); vec2 e=(vec2(az,el)-b)/(.0145-.0018*I); float flap=.55*sin(uT*(6.+I))*step(.0,sin(uT*.7+I*2.)); float ax=abs(e.x), wy=ax*1.5-ax*ax*(1.25-flap); if(ax<1.&&abs(e.y-wy)<.17+.12*(1.-ax)) c=vec3(74,72,104)/255.; }
-  if(el<.0026) c=mix(vec3(150,196,204),vec3(255,232,190),smoothstep(.45,.0,abs(az+.06)))/255.;
+  if(el<.0026) c=mix(vec3(150,196,204),vec3(255,232,190),smoothstep(.45,.0,abs(az-SUNAZ)))/255.;
   o=vec4(c,1.);
 }`;
 export const PART_VS = `#version 300 es

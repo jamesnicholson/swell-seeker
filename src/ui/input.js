@@ -1,6 +1,8 @@
 // Touch: swipe or drag anywhere to steer, tap anywhere for the main action, two buttons for the right thumb. Keyboard: arrows/WASD, J or space, K or shift.
 // Fingers use touch events, which the page can claim outright; pointer events can be cancelled by whatever page the game is embedded in.
 const R = 26, FLICK = .28; // stick radius in game pixels; seconds that still count as a tap or a swipe
+// Screen offset from the centre of the stage -> offset on the stage, which may be turned a quarter clockwise.
+export const unturn = (dx, dy, turned) => turned ? [dy, -dx] : [dx, dy];
 export class Input {
   constructor(el, r) {
     this.keys = {}; this.stick = null; this.btn = { a: new Set(), b: new Set() }; this.r = r; this.el = el; this.touch = matchMedia('(pointer: coarse)').matches; this.onTap = () => false; this.any = false; this.q = {}; this.flick = null;
@@ -17,7 +19,7 @@ export class Input {
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
   clear() { this.stick = null; this.btn.a.clear(); this.btn.b.clear(); }
-  pos(e) { const b = this.el.getBoundingClientRect(), { w, h } = this.r, k = Math.min(b.width / w, b.height / h) || 1; return { x: (e.clientX - b.left - (b.width - w * k) / 2) / k, y: (e.clientY - b.top - (b.height - h * k) / 2) / k }; }
+  pos(e) { const b = this.el.getBoundingClientRect(), { w, h } = this.r, k = Math.min(this.el.clientWidth / w, this.el.clientHeight / h) || 1, [x, y] = unturn(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, this.turned); return { x: x / k + w / 2, y: y / k + h / 2 }; }
   // A finger on a button presses it. Anywhere else, left or right, it steers if it moves and is a tap if it does not.
   down(id, p) {
     this.any = true; this.mark(p); if (this.onTap(p)) return; const B = this.layout(), near = b => Math.hypot(p.x - b.x, p.y - b.y) < b.r + 5, hit = near(B.a) ? 'a' : near(B.b) ? 'b' : null;

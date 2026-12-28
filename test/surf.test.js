@@ -60,3 +60,5 @@ test('the surfer is always drawable: from the first frame, in every state, on a 
   for (const st of [S.FLOAT, S.PADDLE, S.CATCH, S.POPUP, S.BARREL, S.AIR, S.WIPE, S.RECOVER]) assert.ok(seen.has(st), 'covered ' + st); });
 
 test('the picture always has a real size, even in a frame that starts at 0x0', async () => { const { viewSize } = await import('../src/render/renderer.js'); for (const [w, h] of [[0, 0], [0, 500], [NaN, NaN], [360, 740], [740, 360], [1280, 720], [3000, 400], [300, 2000]]) { const v = viewSize(w, h); assert.ok(v.w >= 270 && v.w <= 650 && v.h >= 270 && v.h <= 720, `${w}x${h} -> ${v.w}x${v.h}`); } });
+
+test('a touch lands on the same spot of the game when the picture is turned sideways', async () => { const { unturn } = await import('../src/ui/input.js'); const turn = ([x, y]) => [-y, x]; for (const p of [[0, 0], [120, -40], [-150, 260]]) { const q = unturn(...turn(p), true); assert.ok(q[0] === p[0] && q[1] === p[1]); assert.deepEqual(unturn(...p, false), p); } });

@@ -10,6 +10,12 @@ class App {
     this.input.onKey = k => { this.audio.start(); if (k === 'KeyP') this.paused = !this.paused; if (k === 'KeyR') this.game.restart(); if (k === 'KeyN') this.game.restart(); if (k === 'KeyM') this.muted = !this.muted; if (k === 'KeyB') this.debug = !this.debug; if (k === 'KeyT') this.slow = this.slow < 1 ? 1 : .25; if (k === 'Backquote' || k === 'Tab') this.panel.toggle(); };
     document.addEventListener('visibilitychange', () => { this.last = 0; });
   }
+  // TURN lays the game out the other way round, for phones with rotation locked. Turning the phone itself always wins.
+  turn(on = !this.input.turned) { this.input.turned = on; $('stage').classList.toggle('turned', on); }
+  orient() { // called every frame: notices either kind of turn
+    const up = innerHeight >= innerWidth; if (this.up !== undefined && up !== this.up) this.turn(false); this.up = up; this.r.resize();
+    const tall = this.r.h > this.r.w; if (this.wasTall !== undefined && tall !== this.wasTall) { this.input.clear(); this.input.flick = null; this.cam = null; this.settle = 0; } this.wasTall = tall;
+  }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.cfg)); } catch {} }
   resetWave() { const s = this.game.surfer; this.game.restart(); this.game.wave.peak = s.x - 6; this.game.wave.configure(); }
   dropIn() { const g = this.game, s = g.surfer; g.restart(); g.wave.t = g.wave.startT - .2; g.wave.peak = s.x - 6; g.wave.configure(); s.momentum = .9; s.f = .7; s.wz = g.wave.z + 3; s.z = 3; s.takeoff(g.wave.sample(s.x)); }
@@ -18,6 +24,12 @@ class App {
     const passing = wet || m === 'tumble' ? smooth(2, -3, s.z) * smooth(-34, -20, s.z) : 0; let t;
     if (wet || m === 'tumble' && s.z < -1) t = { x: s.x, y: 1.4, z: s.z - 1.5, yaw: .22, d: 14.5, h: 2.1 + .66 * H * passing, pitch: -.05 - .24 * passing, fov: .62 };
     else { const air = m === 'air'; t = { x: s.x + (s.riding ? Math.cos(s.heading) * .9 : 0) + .6, y: lerp(H * .46, s.y, air ? .6 : .34) + .25, z: lerp(s.z, 1.2, .45), yaw: lerp(.46, .98, tube), d: lerp(13.6 * big, 8.6, tube) + (air ? 1.5 : 0), h: lerp(.3, -.35, tube), pitch: -.015, fov: .62 }; }
+    // Upright: come in close and low, turned to look into the curl, so the wave fills the height instead of sky and flat water.
+    const tall = this.tall = this.r.tall; if (tall > 0) { let u;
+      if (wet || m === 'tumble' && s.z < -1) u = { ...t, yaw: .30, d: 11, h: 1.0 + .84 * H * passing, pitch: .02 - .24 * passing };
+      else if (m === 'tumble') u = { ...t, yaw: .42, d: 12, y: H * .5, h: .8, pitch: -.02 };
+      else { const air = m === 'air' ? 1 : 0; u = { ...t, x: t.x - .3, y: lerp(H * .40, s.y, air ? .72 : .30), yaw: lerp(.74, 1.02, tube), d: lerp(9.2 * big, 6.6, tube) + air * 2.6, h: lerp(-.35, -.55, tube) - air * .6, pitch: lerp(.10, .16, tube) + air * .02 }; }
+      for (const k in t) t[k] = lerp(t[k], u[k], tall); }
     const c = this.cam; if (!c || Math.abs(c.x - t.x) > 40) this.cam = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 : 4, dt);
     const q = this.cam, sh = this.shake * .16, y = Math.max(.7, q.y + q.h); this.shake = damp(this.shake, 0, 5, dt);
     this.r.camera({ x: q.x + Math.sin(q.yaw) * q.d + (Math.random() - .5) * sh, y: y + (Math.random() - .5) * sh, z: q.z + Math.cos(q.yaw) * q.d, yaw: q.yaw, pitch: q.pitch, fov: q.fov }, w.dir);
@@ -40,10 +52,10 @@ class App {
     if (s.state === S.PADDLE || s.state === S.CATCH) { for (let n = fx.rate('kick', 14 + s.momentum * 20, dt); n--;) fx.burst(tx, ty, tz, 1, 1, { dy: .4 });
       (this.actor.hands || []).forEach((h, i) => { const down = Math.sin(s.stroke + i * Math.PI) < 0; if (down && !this.dipped?.[i]) { fx.burst(h[0], s.y + .05, h[2], 7, 1.1, { dy: .7, set: { size: .04 + R() * .05, life: .3 + R() * .3 } }); } (this.dipped ||= [])[i] = down; }); } // each hand going in
     if (s.covered && R() < dt * 26) fx.add({ x: s.x - 2 + R() * 5, y: s.y + .5 + R() * 1.6, z: s.z + R() * .8, vx: 2 + R() * 4, vy: -R(), size: .03 + R() * .06, life: .5, g: 3, bias: 3 });
-    this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt); fx.update(dt, w);
+    this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt, this.r.tall); fx.update(dt, w);
   }
-  tick(real, inp) { // advance by real seconds and draw
-    this.r.resize(); const g = this.game, dt = this.paused ? (this.stepOnce ? 1 / 60 : 0) : Math.min(.05, real) * this.slow; this.stepOnce = false; inp = inp || this.input.read(g.wave.dir); if (this.held) { inp.aP ||= this.held.aP; inp.bP ||= this.held.bP; this.held = null; }
+  tick(real, inp) { // advance by real seconds and draw; after a turn the sea holds still, then eases back to speed
+    this.orient(); this.settle = Math.min(9, (this.settle ?? 9) + real); const g = this.game, dt = this.paused ? (this.stepOnce ? 1 / 60 : 0) : Math.min(.05, real) * this.slow * smooth(.5, 1.5, this.settle); this.stepOnce = false; inp = inp || this.input.read(g.wave.dir); if (this.held) { inp.aP ||= this.held.aP; inp.bP ||= this.held.bP; this.held = null; }
     this.acc += dt; let n = 0; while (this.acc >= STEP) { g.step(inp); inp.aP = inp.bP = false; this.acc -= STEP; n++; } if (!n && (inp.aP || inp.bP)) this.held = inp;
     g.fps = damp(g.fps || 60, 1 / Math.max(.001, real), 2, real);
     g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; v.tube = g.surfer.tube; v.flash = this.flash; { const s = g.surfer, wet = s.mode === 'water' || s.mode === 'recover'; this.rip = damp(this.rip || 0, wet ? (s.state === S.FLOAT ? 1 : .7) : 0, 3, real); v.surf = [s.x, s.z, this.rip, wet ? 1 : 0]; } v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
