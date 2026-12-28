@@ -1,11 +1,11 @@
 import { defaults, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js';
-import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Actor } from './render/actor.js';
+import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Track } from './render/track.js'; import { Actor } from './render/actor.js';
 import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js';
 const $ = id => document.getElementById(id), KEY = 'swellseeker.tuning.v1';
 class App {
   constructor() {
     this.cfg = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const g in o) for (const k in o[g]) if (k in this.cfg[g] && Number.isFinite(o[g][k])) this.cfg[g][k] = o[g][k]; } catch {}
-    this.r = new Renderer($('gl')); this.game = new Game(this.cfg); this.fx = new Particles(); this.actor = new Actor(); this.audio = new Audio(); this.input = new Input($('hud'), this.r); this.hud = new Hud($('hud')); this.slow = 1; this.paused = false; this.acc = 0; this.shake = 0; this.flash = 0; this.cam = null; this.v = { wave: this.game.wave, sprites: [] };
+    this.r = new Renderer($('gl')); this.game = new Game(this.cfg); this.fx = new Particles(); this.actor = new Actor(); this.track = new Track(); this.audio = new Audio(); this.input = new Input($('hud'), this.r); this.hud = new Hud($('hud')); this.slow = 1; this.paused = false; this.acc = 0; this.shake = 0; this.flash = 0; this.cam = null; this.v = { wave: this.game.wave, sprites: [] };
     this.panel = new DevPanel($('dev'), this); this.input.mode = () => this.game.surfer.mode; this.input.onTap = p => { this.audio.start(); return this.hud.tap(p); };
     this.input.onKey = k => { this.audio.start(); if (k === 'KeyP') this.paused = !this.paused; if (k === 'KeyR') this.game.restart(); if (k === 'KeyN') this.game.restart(); if (k === 'KeyM') this.muted = !this.muted; if (k === 'KeyB') this.debug = !this.debug; if (k === 'KeyT') this.slow = this.slow < 1 ? 1 : .25; if (k === 'Backquote' || k === 'Tab') this.panel.toggle(); };
     document.addEventListener('visibilitychange', () => { this.last = 0; });
@@ -51,23 +51,29 @@ class App {
       if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); if (navigator.vibrate && this.input.any) navigator.vibrate(20); } }
     s.events.length = 0;
     if (s.riding || s.mode === 'floater') { const k = this.sprayK || 0, sg = Math.sign(s.omega || 0), h = s.heading, up = Math.sin(h - sg * 1.3), al = Math.cos(h - sg * 1.3);
-      for (let n = fx.rate('fan', k * 170, dt); n--;) { const v = (2.5 + R() * 5) * Math.min(1.3, .4 + k); fx.add({ x: tx, y: ty, z: tz + .1, vx: al * v + (R() - .5) * 1.5, vy: Math.abs(up) * v * .9 + 1 + R() * 2, vz: .4 + R() * 1.4, size: .04 + R() * R() * .2, life: .35 + R() * .5, g: 8, bias: 2 }); }
-      const row = s.p.row || 24; for (let n = fx.rate('wake', 26 + s.speed * 4, dt); n--;) fx.trail(tx + (R() - .5) * .3, row + (R() - .5), .07 + R() * .1, .35 + R() * .5); }
+      const c = this.actor.con;
+      if (c.on && c.f) { // a sheet peels off the whole buried rail and is thrown wide of the turn; in trim a fine wash runs off both sides
+        const throwOff = (a, sd, v, lift, size, life) => { const j = () => R() - .5, o = sd * .2, out = v * (.55 + .6 * R()); fx.add({ x: c.x + c.f[0] * a + c.left[0] * o, y: c.y + c.f[1] * a + c.left[1] * o + .04, z: c.z + c.f[2] * a + c.left[2] * o + .04, vx: -c.left[0] * sd * out + c.f[0] * s.speed * .28 + j(), vy: -c.left[1] * sd * out + c.N[1] * lift * (.5 + R()) + c.f[1] * s.speed * .2, vz: -c.left[2] * sd * out + c.N[2] * lift * (.5 + R()) + j(), size, life, g: 8.5, drag: .9, bias: 2 }); };
+        const bite = Math.min(1.3, k + c.bite * .35); for (let n = fx.rate('fan', bite > .15 ? bite * 330 : 0, dt); n--;) { const b = R(); throwOff(-.95 + b * b * 1.1, sg || 1, (2.2 + 4.6 * bite) * (1 - b * .45), 1.1 + 2 * bite, .03 + R() * R() * .17, .3 + R() * .5); }
+        for (let n = fx.rate('wash', s.speed * 7 * (1 - c.bite * .7), dt); n--;) { const sd = R() < .5 ? 1 : -1; throwOff(-.9 + R() * .9, sd, -1.1, .7, .03 + R() * .06, .16 + R() * .22); }
+        (this.actor.hands || []).forEach(h => { const d = (h[1] - c.y) * c.N[1] + (h[2] - c.z) * c.N[2]; if (d < .14 && R() < dt * 70) fx.add({ x: h[0], y: h[1] + .05, z: h[2] + .08, vx: s.vx * .3 || 1, vy: .8 + R() * 1.6, vz: .4 + R(), size: .03 + R() * .06, life: .2 + R() * .3, bias: 3 }); }); }
+      else for (let n = fx.rate('fan', k * 170, dt); n--;) { const v = (2.5 + R() * 5) * Math.min(1.3, .4 + k); fx.add({ x: tx, y: ty, z: tz + .1, vx: al * v + (R() - .5) * 1.5, vy: Math.abs(up) * v * .9 + 1 + R() * 2, vz: .4 + R() * 1.4, size: .04 + R() * R() * .2, life: .35 + R() * .5, g: 8, bias: 2 }); }
+      const row = s.p.row || 24; for (let n = fx.rate('wake', c.on ? 8 : 26 + s.speed * 4, dt); n--;) fx.trail(tx + (R() - .5) * .3, row + (R() - .5), .07 + R() * .1, .35 + R() * .5); }
     if (s.state === S.PADDLE || s.state === S.CATCH) { for (let n = fx.rate('kick', 14 + s.momentum * 20, dt); n--;) fx.burst(tx, ty, tz, 1, 1, { dy: .4 });
       (this.actor.hands || []).forEach((h, i) => { const down = Math.sin(s.stroke + i * Math.PI) < 0; if (down && !this.dipped?.[i]) { fx.burst(h[0], s.y + .05, h[2], 7, 1.1, { dy: .7, set: { size: .04 + R() * .05, life: .3 + R() * .3 } }); } (this.dipped ||= [])[i] = down; }); } // each hand going in
     if (s.covered && R() < dt * 26) fx.add({ x: s.x - 2 + R() * 5, y: s.y + .5 + R() * 1.6, z: s.z + R() * .8, vx: 2 + R() * 4, vy: -R(), size: .03 + R() * .06, life: .5, g: 3, bias: 3 });
     this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt, this.r.tall); fx.update(dt, w);
   }
   carry(g, dt) { // the wave's frame moves when a new wave is born: bring camera, foam and sea along with it
-    const c = this.cam, r = this.r; if (this.cuts !== g.cuts) { this.cuts = g.cuts; this.cam = null; this.fx.clear(); r.sunSide = g.wave.dir; g.shift = null; }
-    const m = g.shift; g.shift = null; if (m) { this.fx.shift(m); if (c) { c.z += m.dz; if (m.flip) { c.x = 2 * m.x - c.x; c.yaw *= -1; } } if (m.flip) { r.ox = (r.ox || 0) - g.wave.dir * 2 * m.x; this.actor.mirror(); } }
+    const c = this.cam, r = this.r; if (this.cuts !== g.cuts) { this.cuts = g.cuts; this.cam = null; this.fx.clear(); this.track.clear(); r.sunSide = g.wave.dir; g.shift = null; }
+    const m = g.shift; g.shift = null; if (m) { this.fx.shift(m); this.track.clear(); if (c) { c.z += m.dz; if (m.flip) { c.x = 2 * m.x - c.x; c.yaw *= -1; } } if (m.flip) { r.ox = (r.ox || 0) - g.wave.dir * 2 * m.x; this.actor.mirror(); } }
     r.sunSide = damp(r.sunSide, g.wave.dir, 1.6, dt);
   }
   tick(real, inp) { // advance by real seconds and draw; after a turn the sea holds still, then eases back to speed; the last wave's foam fizzes out before the next is born
     this.orient(); this.settle = Math.min(9, (this.settle ?? 9) + real); const g = this.game, dt = this.paused ? (this.stepOnce ? 1 / 60 : 0) : Math.min(.05, real) * this.slow * smooth(.5, 1.5, this.settle); this.stepOnce = false; inp = inp || this.input.read(g.wave.dir); if (this.held) { inp.aP ||= this.held.aP; inp.bP ||= this.held.bP; this.held = null; }
     this.acc += dt; let n = 0; while (this.acc >= STEP) { g.step(inp); inp.aP = inp.bP = false; this.acc -= STEP; n++; } if (!n && (inp.aP || inp.bP)) this.held = inp;
     g.fps = damp(g.fps || 60, 1 / Math.max(.001, real), 2, real);
-    this.carry(g, dt); g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; { const s = g.surfer; v.foam = s.mode === 'water' || s.mode === 'recover' ? smooth(-23, -11, s.z) : 1; } v.tube = g.surfer.tube; v.flash = this.flash; { const s = g.surfer, wet = s.mode === 'water' || s.mode === 'recover'; this.rip = damp(this.rip || 0, wet ? (s.state === S.FLOAT ? 1 : .7) : 0, 3, real); v.surf = [s.x, s.z, this.rip, wet ? 1 : 0]; } v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
+    this.carry(g, dt); g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; { const s = g.surfer; v.foam = s.mode === 'water' || s.mode === 'recover' ? smooth(-23, -11, s.z) : 1; } v.tube = g.surfer.tube; v.flash = this.flash; { const s = g.surfer, wet = s.mode === 'water' || s.mode === 'recover'; this.rip = damp(this.rip || 0, wet ? (s.state === S.FLOAT ? 1 : .7) : 0, 3, real); v.surf = [s.x, s.z, this.rip, wet ? 1 : 0]; } v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); this.track.update(dt, this.actor.con, g.wave); v.track = this.track; v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
   }
   run() { const f = t => { const d = this.last ? (t - this.last) / 1000 : 1 / 60; this.last = t; requestAnimationFrame(f); if (!this.manual) this.tick(d); }; requestAnimationFrame(f); }
 }

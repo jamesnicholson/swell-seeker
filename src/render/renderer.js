@@ -1,5 +1,6 @@
 import * as SH from './shaders.js';
 import { ROWS } from '../wave/profile.js';
+import { TV } from './track.js';
 import { COLS, STRIDE } from '../wave/wave.js';
 export const VIEW_H = 270, VIEW_W = 300;
 // Sideways: 270 pixels high, as wide as the screen. Upright: 300 wide and as tall as the screen, same pixel scale, more sky and sea.
@@ -32,7 +33,7 @@ export class Renderer {
       if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
       gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
       const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
-    this.P = { mesh: prog(SH.MESH_VS, SH.MESH_FS), sky: prog(SH.SKY_VS, SH.SKY_FS), part: prog(SH.PART_VS, SH.PART_FS), spr: prog(SH.SPR_VS, SH.SPR_FS), post: prog(SH.SKY_VS, SH.POST_FS) };
+    this.P = { mesh: prog(SH.MESH_VS, SH.MESH_FS), sky: prog(SH.SKY_VS, SH.SKY_FS), part: prog(SH.PART_VS, SH.PART_FS), spr: prog(SH.SPR_VS, SH.SPR_FS), trk: prog(SH.TRK_VS, SH.TRK_FS), post: prog(SH.SKY_VS, SH.POST_FS) };
     this.noise = noiseTexture(gl);
     const attr = (list, stride) => { let o = 0; list.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o); o += n * 4; }); };
     const vao = f => { const v = gl.createVertexArray(); gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
@@ -41,6 +42,7 @@ export class Renderer {
       const ix = new Uint16Array((COLS - 1) * (ROWS - 1) * 6); let k = 0; for (let c = 0; c < COLS - 1; c++) for (let r = 0; r < ROWS - 1; r++) { const a = c * ROWS + r, b = a + ROWS; ix.set([a, b, a + 1, b, b + 1, a + 1], k); k += 6; }
       this.n = k; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); });
     this.parts = vao(() => { this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, 2000 * 32, gl.DYNAMIC_DRAW); attr([4, 4], 8); });
+    this.trk = vao(() => { this.tb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.tb); gl.bufferData(gl.ARRAY_BUFFER, 240 * TV * 4, gl.DYNAMIC_DRAW); attr([4, 4], TV); });
     this.tex = {}; this.cam = { x: 0, y: 2, z: 12, yaw: .4, pitch: 0 }; this.vp = new Float32Array(16); this.resize();
   }
   // Called every frame: an embedded page can start at 0x0 and grow without ever sending a resize event.
@@ -66,9 +68,11 @@ export class Renderer {
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     this.use(P.mesh, g); gl.bindVertexArray(this.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.wave.verts); gl.drawElements(gl.TRIANGLES, this.n, gl.UNSIGNED_SHORT, 0);
     this.use(P.sky, g); gl.uniformMatrix3fv(P.sky.u.uRay, false, [...this.R, ...this.U, ...this.F.map(v => -v)]); gl.uniform2f(P.sky.u.uFoc, this.tanY * this.w / this.h, this.tanY); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const tk = g.track; if (tk && tk.count) { this.use(P.trk, g); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(this.trk); gl.bindBuffer(gl.ARRAY_BUFFER, this.tb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tk.data, 0, tk.count * TV);
+      for (const [o, n] of tk.runs) if (n > 2) gl.drawArrays(gl.TRIANGLE_STRIP, o, n); gl.depthMask(true); gl.disable(gl.BLEND); }
     for (const s of g.sprites || []) this.sprite(s, g, false);
+    for (const s of g.sprites || []) if (s.ghost) this.sprite(s, g, true); // seen through the wave, but never through spray
     if (g.partCount) { this.use(P.part, g); gl.bindVertexArray(this.parts); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.partData, 0, g.partCount * 8); gl.drawArrays(gl.POINTS, 0, g.partCount); }
-    for (const s of g.sprites || []) if (s.ghost) this.sprite(s, g, true);
     gl.disable(gl.DEPTH_TEST);
     if (g.tube > .02 || g.flash > .02) { this.use(P.post, g); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.bindVertexArray(null);

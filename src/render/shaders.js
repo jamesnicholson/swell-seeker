@@ -156,6 +156,17 @@ void main(){ vec2 q=(floor(gl_PointCoord*vSz)+.5)/vSz*2.-1.;
   if(r>1.-vB.y*.75) discard;
   if(vB.x>.5&&bayer(gl_FragCoord.xy)+.5>1.15-vB.y) discard;
   float l=.80-q.y*.30+q.x*uDir*.12+(n-.5)*.75-vB.x*.05; o=vec4(foam(l,gl_FragCoord.xy),1.); }`;
+export const TRK_VS = `#version 300 es
+precision highp float; layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform mat4 uVP; out vec4 vA;
+void main(){ gl_Position=uVP*vec4(a.xyz,1.); gl_Position.z-=gl_Position.w*.0012; vA=vec4(a.w,b.xyz); }`;
+// the cut in the face: a smooth dark groove, a lit bank, foam peeling off both edges and breaking into lace as it ages
+export const TRK_FS = HEAD + `in vec4 vA; out vec4 o;
+void main(){ vec2 fc=gl_FragCoord.xy; float a=vA.x, f=vA.y, k=vA.z, l=vA.w;
+  float n=texture(uNoise,vec2(l*.11,a*.06+.3)).a, web=texture(uNoise,vec2(l*.17,a*.10+.7)).b, fine=texture(uNoise,vec2(l*.41,a*.22)).a, e=abs(a)+(n-.5)*.55;
+  float fade=1.-f, edge=smoothstep(.34+.2*f,.86,e)*(1.-smoothstep(1.02,1.2,e)), fo=edge*(.24+.62*k)*pow(fade,.8)*(.55+.9*n)+k*.42*smoothstep(.16,.0,f)*step(.001,f)+.16*k*fade;
+  if(web*.6+fine*.5>1.-fo){ o=vec4(foam(.60+.5*fine+.12*fade-.45*uTube,fc),1.); return; }
+  float g=(1.-smoothstep(.3,.75,e))*fade*fade; if(g>.12+bayer(fc)*.2){ o=vec4(W[4]*.8/255.,.45*g); return; }
+  if(edge*fade>.35+bayer(fc)*.4){ o=vec4(W[8]/255.,.42*fade); return; } discard; }`;
 export const SPR_VS = `#version 300 es
 layout(location=0) in vec2 a; uniform vec4 uR; uniform float uZ; out vec2 v; void main(){ v=a*.5+.5; gl_Position=vec4(uR.xy+a*uR.zw,uZ,1.); }`;
 export const SPR_FS = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uTex; uniform float uGhost;

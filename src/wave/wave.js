@@ -52,6 +52,7 @@ export class Wave {
     for (let i = R_BASE - 1; i >= 0; i--) c.S[i] = c.S[i + 1] - Math.hypot(c.Z[i] - c.Z[i + 1], c.Y[i] - c.Y[i + 1]);
     c.L = c.S[R_TOP]; return c;
   }
+  ripple(x, s) { return .035 * Math.sin(x * .9 + s * 1.7 - this.t * 2.2) + .03 * Math.sin(x * -.55 + (s - this.z) * .8); } // chop on the face, s = flow distance
   breathe(x, age) { return age > .3 && age < this.prof.closeAge ? .035 * Math.sin(this.t * 2.3 + x * .5) * smooth(.3, .9, age) : 0; }
   pointOn(c, s, out = {}) { // point, slope and shoreward normal at arc length s
     let i = 0; while (i < ROWS - 2 && c.S[i + 1] < s) i++;
@@ -77,7 +78,7 @@ export class Wave {
       for (let r = 0; r < ROWS; r++) {
         const q = o + r * STRIDE; let y = Y[r], z = Z[r];
         if (r) s += Math.hypot(Z[r] - Z[r - 1], Y[r] - Y[r - 1]); else s = -Z[0];
-        y += .035 * Math.sin(x * .9 + s * 1.7 - this.t * 2.2) + .03 * Math.sin(x * -.55 + (s - this.z) * .8);
+        y += this.ripple(x, s);
         if (lump > .01 && r > 14 && r < 72) { const n = noise1(x * 1.3 + r * .31 + this.t * 3) + .6 * noise1(x * 2.9 - r * .5 - this.t * 4.5); y += lump * .05 * n; z += lump * .06 * n; }
         V[q] = x; V[q + 1] = y; V[q + 2] = z; V[q + 6] = s; V[q + 7] = age; V[q + 8] = r / 4; V[q + 9] = hollow;
       }
@@ -91,6 +92,13 @@ export class Wave {
       let nx = -(ay * bz - az * by), ny = -(az * bx - ax * bz), nz = -(ax * by - ay * bx); const l = Math.hypot(nx, ny, nz) || 1;
       V[q + 3] = -nx / l; V[q + 4] = -ny / l; V[q + 5] = -nz / l;
     }
+  }
+  locate(x, s, out) { // point of the built mesh at flow distance s; false once that water has gone over the lip
+    const g = clamp((x - this.x0) / CDX, 0, COLS - 1.01), c = g | 0, V = this.verts; out.x = x; out.y = out.z = 0;
+    for (const [i, k] of [[c, 1 - g + c], [c + 1, g - c]]) { const o = i * ROWS * STRIDE + 6; let a = 0, b = R_TOP; if (s < V[o] || s > V[o + b * STRIDE]) return false;
+      while (b - a > 1) { const m = a + b >> 1; if (V[o + m * STRIDE] <= s) a = m; else b = m; }
+      const p = o + a * STRIDE, q = o + b * STRIDE, f = (s - V[p]) / (V[q] - V[p] || 1); out.y += k * lerp(V[p - 5], V[q - 5], f); out.z += k * lerp(V[p - 4], V[q - 4], f); }
+    return true;
   }
   meshPoint(x, row, out) { // cheap lookup into the last built mesh, for foam stuck to the surface
     const c = clamp(Math.round((x - this.x0) / CDX), 0, COLS - 1), r = clamp(row, 0, ROWS - 1.01), i = r | 0, f = r - i, q = (c * ROWS + i) * STRIDE, V = this.verts;

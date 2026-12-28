@@ -19,7 +19,7 @@ const MAT = {
   eye:    ['2a1426', '2a1426', '2a1426', '2a1426', '43202a'],
 };
 const LINES = [0]; { let i = 1; for (const k in MAT) { const m = MAT[k].map(hex); LINES[i] = m[4]; m.id = i++; MAT[k] = m; } }
-const SEA = [[14, 74, 116], [7, 50, 94], [5, 34, 74]], GLOW = hex('d8f6e6'), GLOW2 = hex('74cfc6');
+const SEA = [[14, 74, 116], [7, 50, 94], [5, 34, 74]], GLOW = hex('d8f6e6'), GLOW2 = hex('74cfc6'), FOAM = hex('ffffff');
 const toSea = (c, d, k) => { const s = SEA[Math.min(2, d * 5 | 0)], f = (sh, v) => Math.round((c >> sh & 255) * (sh ? 1 : .72) * (1 - k) + (v + (sh ? 26 : 0)) * k) << sh; // red dies first under water
   return (255 << 24 | f(16, s[2]) | f(8, s[1]) | f(0, s[0])) >>> 0; };
 export class SpriteRaster {
@@ -59,11 +59,21 @@ export class SpriteRaster {
     for (const s of [-1, 1]) { const e = f(...add(h, [L, .108], [side, .048 * s], [Y, .012])); this.capsule(e, e, .62, .62, 'eye', .5); }
   }
   leash(a, b, f) { let p = f(...a); for (let i = 1; i <= 7; i++) { const t = i / 7, q = f(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * 3.14) * .05, a[2] + (b[2] - a[2]) * t + Math.sin(t * 3.14) * .16); this.capsule(p, q, .7, .7, 'leash'); p = q; } }
+  // Planing: the face hides whatever part of the board is pressed into it, and white water piles along the line where it goes in.
+  plane({ h, t, bite, speed }) {
+    const O = this.out, I = this.id, Z = this.zb, D = this.hd || (this.hd = new Float32Array(N * N)), G = MAT.board || (MAT.board = new Set(['deck', 'coral', 'teal', 'pad', 'under', 'trim'].map(m => MAT[m].id))); D.fill(9);
+    for (let y = 1; y < N - 1; y++) for (let x = 2; x < N - 2; x++) { const i = y * N + x; if (!O[i]) continue; const own = I[i] || I[i - N] || I[i - 1] || I[i + 1] || I[i + N]; if (!G.has(own)) continue; D[i] = h(x + .5 - C, y + .5 - C, Z[i]) + .012 * Math.sin(x * .7 + t * 9) + .01 * Math.sin(x * .31 - t * 13); }
+    const lip = .02 + .035 * Math.min(1, speed / 9) + .03 * bite;
+    for (let y = 1; y < N - 1; y++) for (let x = 2; x < N - 2; x++) { const i = y * N + x, d = D[i]; if (d < -.045) { O[i] = 0; D[i] = -9; } }
+    // foam only along the waterline: where the board meets open water, never across the deck
+    for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { const i = y * N + x, d = D[i]; if (d > lip || d < -8) continue; let rim = 0; for (const n of [N, 1, -1, -N]) if (!O[i + n]) rim = 2; else if (!O[i + 2 * n]) rim ||= 1;
+      if (!rim || rim < 2 && Math.sin(x * .8 + t * 11) + bite < .5) { if (d < -.01) O[i] = toSea(O[i], .05, .3); continue; } const g = Math.sin(x * 1.1 + t * 23) + Math.sin(x * .47 + y * .9 - t * 17); O[i] = g > .75 - bite * .9 ? FOAM : g > -.35 - bite * .6 ? GLOW : d < 0 ? toSea(O[i], .1, .6) : GLOW2; }
+  }
   // sea: null, or { h(px,py,depth) -> metres above the surface, t }
   end(sea) {
     const B = this.buf, I = this.id, O = this.out, Z = this.zb; O.fill(0);
     for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (B[i]) { O[i] = B[i]; continue; } let b = 0; for (const n of [i - N, i - 1, i + 1, i + N]) if (B[n] && (!b || Z[n] > Z[b])) b = n; if (b) { O[i] = LINES[I[b]]; Z[i] = Z[b]; } }
-    if (!sea) return; const wet = this.wet || (this.wet = new Uint32Array(N * N)), { h, t } = sea; wet.fill(0);
+    if (sea && sea.ride) return this.plane(sea); if (!sea) return; const wet = this.wet || (this.wet = new Uint32Array(N * N)), { h, t } = sea; wet.fill(0);
     let low = -1; const H = (x, i, y) => h(x + .5 - C, y + .5 - C, Z[i]) + .018 * Math.sin(x * .55 + t * 2.4);
     // under the surface: bent sideways by the ripples, sinking into the blue
     for (let y = 1; y < N - 1; y++) { const shift = Math.round(Math.sin(y * .7 + t * 2.6) * .8); for (let x = 2; x < N - 2; x++) { const i = y * N + x; if (!O[i]) continue; const d = -H(x, i, y); if (d <= 0) { wet[i] = O[i]; if (y > low) low = y; continue; }
