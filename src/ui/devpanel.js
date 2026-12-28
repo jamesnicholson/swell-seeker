@@ -1,0 +1,13 @@
+import { SCHEMA, defaults } from '../config.js';
+export class DevPanel {
+  constructor(el, app) {
+    this.el = el; this.app = app; const { cfg } = app; el.innerHTML = ''; const row = (title) => { const h = document.createElement('h3'); h.textContent = title; el.append(h); };
+    const btn = (t, f, on) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); this.sync(); }; b._on = on; el.append(b); return b; };
+    this.btns = [btn('Close', () => this.toggle(false)), btn('Pause', () => app.paused = !app.paused, () => app.paused), btn('Slow-mo', () => app.slow = app.slow < 1 ? 1 : .25, () => app.slow < 1), btn('Step', () => { app.paused = true; app.stepOnce = true; }), btn('New wave', () => app.game.restart()), btn('Reset wave', () => app.resetWave()), btn('Drop in now', () => app.dropIn()), btn('Debug view', () => app.debug = !app.debug, () => app.debug), btn('Mute', () => app.muted = !app.muted, () => app.muted)];
+    row('Breaking direction'); this.btns.push(...[['Left', -1], ['Alternate', 0], ['Right', 1]].map(([t, v]) => btn(t, () => { cfg.wave.direction = v; if (v) app.game.wave.dir = v; }, () => cfg.wave.direction === v)));
+    this.in = []; for (const g in SCHEMA) { row(g[0].toUpperCase() + g.slice(1)); for (const k in SCHEMA[g]) { const [, a, b, st, t] = SCHEMA[g][k], l = document.createElement('label'), sp = document.createElement('span'), i = document.createElement('input'), o = document.createElement('output'); sp.textContent = t; Object.assign(i, { type: 'range', min: a, max: b, step: st }); i.oninput = () => { cfg[g][k] = +i.value; o.textContent = i.value; if (g === 'wave') app.game.wave.configure(); app.save(); }; l.append(sp, o, i); el.append(l); this.in.push(() => { i.value = cfg[g][k]; o.textContent = cfg[g][k]; }); } }
+    btn('Reset all values', () => { const d = defaults(); for (const g in d) Object.assign(cfg[g], d[g]); app.game.wave.configure(); app.save(); }); this.sync();
+  }
+  sync() { this.in.forEach(f => f()); this.btns.forEach(b => b._on && b.classList.toggle('on', b._on())); }
+  toggle(v = !this.el.classList.contains('on')) { this.el.classList.toggle('on', v); this.sync(); }
+}

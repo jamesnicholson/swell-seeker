@@ -1,0 +1,32 @@
+# Swell Seeker
+
+Pixel-art surfing prototype for the browser (Android first). Milestone 1 of a surfing exploration RPG: the wave and the surfing only.
+
+    npm install
+    node build.mjs --serve   # http://localhost:5195, rebuilds on every refresh
+    node build.mjs           # dist/index.html, one self-contained file
+    npm test                 # bots play the game through the real inputs
+
+## Controls
+| | Touch | Keyboard |
+|---|---|---|
+| Steer / paddle | left thumb, stick appears where you press | arrows or WASD |
+| Paddle harder in the water, pop up on the wave, pump while riding | PADDLE / POP UP / PUMP | Space or J |
+| Stall for the barrel, grab in the air, duck-dive in the water | STALL / GRAB / DUCK | Shift or K |
+| Pause, restart, slow-mo, debug, dev panel, mute | top right (first two + DEV) | P, R, T, B, Tab, M |
+
+Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
+closes on the surfer. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
+
+The stick points where the board should go. Let go and the surfer trims on their own.
+In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
+In the air: left/right spins, up/down flips, let go to spot the landing. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
+
+## How it fits together
+- `src/config.js` every tunable; the dev panel is generated from it
+- `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
+- `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries
+- `src/surfer/` movement and state machine, trick names and combos, poses. No DOM or drawing
+- `src/render/` WebGL shaders, spray, surfer rasteriser. `src/ui/` touch, HUD, dev panel, sound
+
+The renderer and the physics read the same wave object, so the collision surface is what you see.

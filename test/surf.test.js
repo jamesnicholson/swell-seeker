@@ -1,0 +1,52 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { defaults } from '../src/config.js'; import { Game, STEP } from '../src/game.js'; import { S } from '../src/surfer/surfer.js'; import { COLS, STRIDE } from '../src/wave/wave.js'; import { ROWS } from '../src/wave/profile.js';
+const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+// Bot: plays through the same stick and buttons a thumb would use
+export function play(seed, secs, brain, tweak = () => {}) {
+  const cfg = defaults(); tweak(cfg); const g = new Game(cfg, rng(seed)), s = g.surfer, log = { states: new Set(), tricks: [], wipes: [], rides: [], dirs: new Set() }; let ride = 0, a0 = 0, b0 = 0;
+  for (let i = 0; i < secs / STEP; i++) {
+    const inp = { x: 0, y: 0, a: 0, b: 0 }; if (s.mode === 'water') { const d = g.wave.peak + 6 - s.x; if (Math.abs(d) > 1.5) inp.x = Math.sign(d); else inp.y = g.wave.z > s.wz - 26 && s.z > 0 ? 1 : 0; if (s.z > 0 && s.z < 14) { inp.y = 1; inp.x = 0; } } else brain(s, inp, g);
+    inp.aP = inp.a && !a0; inp.bP = inp.b && !b0; a0 = inp.a; b0 = inp.b; const was = s.riding || s.mode === 'air' || s.mode === 'floater'; g.step(inp); log.states.add(s.state);
+    if (was) ride += STEP; else if (ride) { log.rides.push(+ride.toFixed(1)); ride = 0; } if (s.riding) log.dirs.add(g.wave.dir);
+    for (const e of s.events) { if (e.type === 'trick') log.tricks.push(e.name); if (e.type === 'wipe') log.wipes.push(e.cause); } s.events.length = 0;
+    assert.ok(Number.isFinite(s.x + s.y + s.z + s.speed + s.heading), 'state stays finite in ' + s.state);
+  } log.stats = s.stats; log.total = s.combo.total; return log;
+}
+const trim = () => {};
+const carve = (s, i) => { if (s.f < .3) s.goUp = 1; if (s.f > .8) s.goUp = 0; i.x = .75; i.y = s.goUp ? .8 : -.8; };
+const air = (s, i) => { if (s.mode === 'air') { i.x = s.t < s.want ? 1 : 0; i.b = s.t > .15 && s.left > .3; return; } s.want = .45; if (s.age > .1) { i.x = 1; i.a = Math.floor(s.t * 6) % 2; return; } if (s.f < .25) s.goUp = 1; if (s.state === S.LAND) s.goUp = 0; i.x = .5; i.y = s.goUp ? 1 : -.8; };
+const tube = (s, i) => { if (s.covered) { i.b = s.age < .7 && s.tubeTime < .8; if (s.tubeTime > 1) i.a = Math.floor(s.t * 5) % 2; } else if (s.age < 0 && s.rideTime > 1 && s.tubeTime === 0 && !s.done) { i.b = 1; } };
+const report = (n, l) => console.log(n, { rides: l.rides, wipes: l.wipes, ...l.stats, total: l.total, tricks: [...new Set(l.tricks)].join(', ') });
+
+test('wave geometry is finite, breaks, and mesh is well formed', () => { const g = new Game(defaults(), rng(3)); for (let i = 0; i < 120 * 16; i++) g.wave.update(STEP); g.wave.build(g.wave.peak + 30); for (const v of g.wave.verts) assert.ok(Number.isFinite(v)); assert.equal(g.wave.verts.length, COLS * ROWS * STRIDE); });
+test('a hands-off surfer is caught by the bot and trims for a good while', () => { const l = play(5, 120, trim); report('trim', l); assert.ok(l.stats.waves >= 2); assert.ok(Math.max(...l.rides) > 8); });
+test('carving links turns', () => { const l = play(6, 150, carve); report('carve', l); assert.ok(Math.max(...l.rides) > 8); assert.ok(l.tricks.some(t => /BOTTOM/.test(t))); assert.ok(l.tricks.some(t => /TOP|SNAP|RE-ENTRY/.test(t))); });
+test('airs launch, rotate, grab and land', () => { const l = play(7, 150, air); report('air', l); assert.ok(l.stats.airs >= 3); assert.ok(l.tricks.some(t => /180|360|REVERSE|INDY|METHOD/.test(t))); });
+test('stalling gets barrelled and comes out', () => { const l = play(8, 200, tube); report('tube', l); assert.ok(l.stats.barrels >= 1, 'made a barrel'); });
+test('barrel depth is under the player\'s control', () => { // coast = deeper, point down the line = hold, pump = drive out
+  const run = act => { const c = defaults(); c.wave.consistency = 1; c.wave.intensity = 1; const g = new Game(c, rng(2)), s = g.surfer; g.wave.dir = 1; let a0 = 0, t0 = 0, age0 = 0; for (let i = 0; i < 120 * 40; i++) { const inp = { x: 0, y: 0, a: 0, b: 0 }; if (s.mode === 'water') { const d = g.wave.peak + 6 - s.x; if (s.z < 14) inp.y = 1; else if (Math.abs(d) > 1) inp.x = Math.sign(d); } else if (!t0) { inp.b = s.age < .75; if (s.covered && s.age > .75) { t0 = i; age0 = s.age; } } else { act(inp, i - t0); if (i - t0 > 150) return s.age - age0; } inp.aP = inp.a && !a0; a0 = inp.a; g.step(inp); } throw Error('never got barrelled'); };
+  const coast = run(() => {}), hold = run(i => { i.x = 1; }), pump = run((i, n) => { i.x = 1; i.a = n % 40 < 10; }); console.log('depth change over 1.25s', { coast, hold, pump }); assert.ok(coast > hold && hold > pump && pump < 0); });
+test('both directions are ridden and wipeouts recover', () => { const l = play(9, 200, carve); report('dirs', l); assert.equal(l.dirs.size, 2); });
+test('not paddling means the wave goes by or gets you', () => { const cfg = defaults(), g = new Game(cfg, rng(4)); for (let i = 0; i < 120 * 14; i++) g.step({ x: 0, y: 0 }); assert.equal(g.surfer.stats.waves, 0); });
+test('every slider extreme keeps the simulation sane', async () => { const { SCHEMA } = await import('../src/config.js'); for (const gr in SCHEMA) for (const k in SCHEMA[gr]) for (const e of [1, 2]) play(11, 25, carve, c => { c[gr][k] = SCHEMA[gr][k][e]; }); });
+
+// ---- catching a wave ----------------------------------------------------------------------
+// One attempt. water(s, g, dx) returns the inputs while paddling; press = seconds from the perfect moment, 'mash', or null for never
+function attempt(seed, water, press, tweak = () => {}) {
+  const cfg = defaults(); tweak(cfg); const g = new Game(cfg, rng(seed)), s = g.surfer, o = { jump: 0, rode: 0, miss: null, q: null, wipe: null }; let a0 = 0, pz = s.z, py = s.y;
+  for (let i = 0; i < 120 * 24; i++) {
+    const inp = { x: 0, y: 0, a: 0, b: 0 }; if (s.mode === 'water') Object.assign(inp, water(s, g, g.wave.peak + 6 - s.x)); else if (s.state === S.CATCH) inp.a = press === 'mash' ? Math.floor(g.time * 6) % 2 : press !== null && s.popOff >= press ? 1 : 0;
+    inp.aP = inp.a && !a0; a0 = inp.a; g.step(inp); if (s.mode === 'catch') { o.caught = true; o.jump = Math.max(o.jump, Math.hypot(s.z - pz, s.y - py)); } pz = s.z; py = s.y;
+    for (const e of s.events) { if (e.type === 'miss') o.miss = e.why; if (e.type === 'pop') o.q = e.q; if (e.type === 'wipe') o.wipe = e.cause; } s.events.length = 0;
+    if (s.riding) { o.speed ??= s.speed; o.rode += STEP; if (o.rode > 4) break; } if (o.miss || o.wipe) break;
+  } return o;
+}
+const line = (s, g, dx) => Math.abs(dx) > 2 && s.z > 12 ? { x: Math.sign(dx) } : { y: 1 }, many = (...a) => Array.from({ length: 40 }, (_, k) => attempt(k * 77 + 5, ...a)), rate = (l, f) => l.filter(f).length / l.length;
+test('the timing of the pop-up decides the take-off', () => {
+  const by = {}; for (const [p, q] of [[-.4, 'early'], [-.25, 'good'], [0, 'perfect'], [.25, 'good'], [.39, 'late'], [null, 'slow'], ['mash', 'early']]) { const l = many(line, p); assert.ok(rate(l, o => o.q === q || p === 'mash' && o.q === 'good') > .9, `${p} should be ${q}: ${l.map(o => o.q)}`); by[p] = l; }
+  const mean = l => l.reduce((a, o) => a + (o.speed || 0), 0) / l.length; console.log('stood and still riding after 4 s', Object.fromEntries(Object.entries(by).map(([k, l]) => [k, rate(l, o => o.rode > 4) + ' at ' + mean(l).toFixed(1) + ' m/s']))); assert.ok(mean(by[0]) > mean(by[-.25]) && mean(by[-.25]) > mean(by[-.4])); for (const k in by) assert.ok(rate(by[k], o => o.rode > 4) > .85, k + ' can be ridden');
+});
+test('stick only, or button only, both catch waves', () => { assert.ok(rate(many(line, 0), o => o.caught) > .95); assert.ok(rate(many((s, g, dx) => Math.abs(dx) > 2 && s.z > 12 ? { x: Math.sign(dx) } : s.z < 16 ? { a: Math.floor(g.time * 5) % 2 } : {}, 0), o => o.caught) > .95); });
+test('the wave picks you up without a jump', () => { assert.ok(Math.max(...many(line, 0).map(o => o.jump)) < .2); });
+test('a miss says why, and the next wave comes soon', () => { const l = many(s => s.z < 9 ? { y: .3 } : {}, 0); console.log('barely paddling', { caught: rate(l, o => o.caught), why: [...new Set(l.map(o => o.miss || o.wipe))] }); assert.ok(rate(l, o => o.caught) < .7); assert.ok(l.filter(o => !o.caught).every(o => o.miss || o.wipe)); });
+test('catching works across wave and paddle sliders', async () => { const { SCHEMA } = await import('../src/config.js'); const bad = []; for (const [gr, ks] of [['wave', ['height', 'speed', 'steepness', 'intensity', 'peelSpeed', 'curvature', 'barrelSize']], ['surfer', ['paddle', 'speed', 'forgiving']]]) for (const k of ks) for (const e of [1, 2]) { const l = many(line, 0, c => { c[gr][k] = SCHEMA[gr][k][e]; }), r = rate(l, o => o.rode > 1), j = Math.max(...l.map(o => o.jump)); if (r < .8 || j > .35) bad.push([gr + '.' + k, SCHEMA[gr][k][e], r, j.toFixed(2)]); } console.log('sliders where catching is hard', bad); assert.ok(bad.length === 0); });

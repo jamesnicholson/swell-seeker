@@ -1,0 +1,54 @@
+import { defaults, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js';
+import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Actor } from './render/actor.js';
+import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js';
+const $ = id => document.getElementById(id), KEY = 'swellseeker.tuning.v1';
+class App {
+  constructor() {
+    this.cfg = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const g in o) for (const k in o[g]) if (k in this.cfg[g] && Number.isFinite(o[g][k])) this.cfg[g][k] = o[g][k]; } catch {}
+    this.r = new Renderer($('gl')); this.game = new Game(this.cfg); this.fx = new Particles(); this.actor = new Actor(); this.audio = new Audio(); this.input = new Input($('hud'), this.r); this.hud = new Hud($('hud')); this.slow = 1; this.paused = false; this.acc = 0; this.shake = 0; this.flash = 0; this.cam = null; this.v = { wave: this.game.wave, sprites: [] };
+    this.panel = new DevPanel($('dev'), this); this.input.onTap = p => { this.audio.start(); return this.hud.tap(p); };
+    this.input.onKey = k => { this.audio.start(); if (k === 'KeyP') this.paused = !this.paused; if (k === 'KeyR') this.game.restart(); if (k === 'KeyN') this.game.restart(); if (k === 'KeyM') this.muted = !this.muted; if (k === 'KeyB') this.debug = !this.debug; if (k === 'KeyT') this.slow = this.slow < 1 ? 1 : .25; if (k === 'Backquote' || k === 'Tab') this.panel.toggle(); };
+    addEventListener('resize', () => this.r.resize()); document.addEventListener('visibilitychange', () => { this.last = 0; });
+  }
+  save() { try { localStorage.setItem(KEY, JSON.stringify(this.cfg)); } catch {} }
+  resetWave() { const s = this.game.surfer; this.game.restart(); this.game.wave.peak = s.x - 6; this.game.wave.configure(); }
+  dropIn() { const g = this.game, s = g.surfer; g.restart(); g.wave.t = g.wave.startT - .2; g.wave.peak = s.x - 6; g.wave.configure(); s.momentum = .9; s.f = .7; s.wz = g.wave.z + 3; s.z = 3; s.takeoff(g.wave.sample(s.x)); }
+  camera(dt) {
+    const s = this.game.surfer, w = this.game.wave, m = s.mode, H = w.cfg.wave.height, big = Math.max(.75, H / 4.2), wet = m === 'water' || m === 'recover', tube = s.tube;
+    const passing = wet || m === 'tumble' ? smooth(2, -3, s.z) * smooth(-34, -20, s.z) : 0; let t;
+    if (wet || m === 'tumble' && s.z < -1) t = { x: s.x, y: 1.4, z: s.z - 1.5, yaw: .22, d: 14.5, h: 2.1 + .66 * H * passing, pitch: -.05 - .24 * passing, fov: .62 };
+    else { const air = m === 'air'; t = { x: s.x + (s.riding ? Math.cos(s.heading) * .9 : 0) + .6, y: lerp(H * .46, s.y, air ? .6 : .34) + .25, z: lerp(s.z, 1.2, .45), yaw: lerp(.46, .98, tube), d: lerp(13.6 * big, 8.6, tube) + (air ? 1.5 : 0), h: lerp(.3, -.35, tube), pitch: -.015, fov: .62 }; }
+    const c = this.cam; if (!c || Math.abs(c.x - t.x) > 40) this.cam = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 : 4, dt);
+    const q = this.cam, sh = this.shake * .16, y = Math.max(.7, q.y + q.h); this.shake = damp(this.shake, 0, 5, dt);
+    this.r.camera({ x: q.x + Math.sin(q.yaw) * q.d + (Math.random() - .5) * sh, y: y + (Math.random() - .5) * sh, z: q.z + Math.cos(q.yaw) * q.d, yaw: q.yaw, pitch: q.pitch, fov: q.fov }, w.dir);
+  }
+  effects(dt) {
+    const s = this.game.surfer, w = this.game.wave, fx = this.fx, [tx, ty, tz] = this.actor.tail || [s.x, s.y, s.z], R = Math.random;
+    for (const e of s.events) { this.hud.event(e);
+      if (e.type === 'spray') this.sprayK = Math.max(this.sprayK || 0, e.k || 1);
+      if (e.type === 'stroke') { fx.burst(tx, ty, tz, 8, 2); this.audio.splash(.12); } if (e.type === 'pop' && e.q === 'perfect') { fx.burst(s.x, s.y, s.z, 24, 3); this.audio.splash(.35); }
+      if (e.type === 'pump') fx.burst(tx, ty, tz, 5, 1.6);
+      if (e.type === 'land') { fx.burst(s.x, s.y, s.z, 26, 3.6); this.shake = .8; this.audio.splash(.4); }
+      if (e.type === 'launch') fx.burst(s.x, s.y, s.z, 22, 3.4, { dy: 2 });
+      if (e.type === 'wipe') { fx.burst(s.x, s.y + .2, s.z, 90, 5.5, { set: undefined }); for (let i = 0; i < 26; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = 1.6; this.audio.splash(.9); }
+      if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2); if (e.type === 'barrelOut') { fx.spit(w, s.x - 5); this.flash = .35; this.audio.splash(.6); } if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
+      if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); if (navigator.vibrate && this.input.any) navigator.vibrate(20); } }
+    s.events.length = 0;
+    if (s.riding || s.mode === 'floater') { const k = this.sprayK || 0, sg = Math.sign(s.omega || 0), h = s.heading, up = Math.sin(h - sg * 1.3), al = Math.cos(h - sg * 1.3);
+      for (let n = fx.rate('fan', k * 170, dt); n--;) { const v = (2.5 + R() * 5) * Math.min(1.3, .4 + k); fx.add({ x: tx, y: ty, z: tz + .1, vx: al * v + (R() - .5) * 1.5, vy: Math.abs(up) * v * .9 + 1 + R() * 2, vz: .4 + R() * 1.4, size: .04 + R() * R() * .2, life: .35 + R() * .5, g: 8, bias: 2 }); }
+      const row = s.p.row || 24; for (let n = fx.rate('wake', 26 + s.speed * 4, dt); n--;) fx.trail(tx + (R() - .5) * .3, row + (R() - .5), .07 + R() * .1, .35 + R() * .5); }
+    if (s.state === S.PADDLE) for (let n = fx.rate('kick', 14 + s.momentum * 20, dt); n--;) fx.burst(tx, ty, tz, 1, 1, { dy: .4 });
+    if (s.covered && R() < dt * 26) fx.add({ x: s.x - 2 + R() * 5, y: s.y + .5 + R() * 1.6, z: s.z + R() * .8, vx: 2 + R() * 4, vy: -R(), size: .03 + R() * .06, life: .5, g: 3, bias: 3 });
+    this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt); fx.update(dt, w);
+  }
+  tick(real, inp) { // advance by real seconds and draw
+    const g = this.game, dt = this.paused ? (this.stepOnce ? 1 / 60 : 0) : Math.min(.05, real) * this.slow; this.stepOnce = false; inp = inp || this.input.read(g.wave.dir); if (this.held) { inp.aP ||= this.held.aP; inp.bP ||= this.held.bP; this.held = null; }
+    this.acc += dt; let n = 0; while (this.acc >= STEP) { g.step(inp); inp.aP = inp.bP = false; this.acc -= STEP; n++; } if (!n && (inp.aP || inp.bP)) this.held = inp;
+    g.fps = damp(g.fps || 60, 1 / Math.max(.001, real), 2, real);
+    g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; v.tube = g.surfer.tube; v.flash = this.flash; v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
+  }
+  run() { const f = t => { const d = this.last ? (t - this.last) / 1000 : 1 / 60; this.last = t; if (!this.manual) this.tick(d); requestAnimationFrame(f); }; requestAnimationFrame(f); }
+}
+try { const app = window.app = new App(); app.run(); } catch (e) { document.body.innerHTML = '<p style="color:#fff;font:16px sans-serif;padding:24px">This game needs WebGL2, which this browser did not provide.<br>' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); }
+// Scripted play for screenshots: app.manual = true, then drive(seconds, brain)
+window.drive = (secs, brain, stop) => { const a = window.app; a.manual = true; for (let i = 0; i < secs * 60; i++) { const inp = { x: 0, y: 0, a: false, b: false }; const s = a.game.surfer; if (brain) brain(s, inp, a.game); inp.aP = inp.a && !a._a; inp.bP = inp.b && !a._b; a._a = inp.a; a._b = inp.b; a.tick(1 / 60, inp); if (stop && stop(s)) break; } const s = a.game.surfer; return [s.state, +s.age.toFixed(2), +s.f.toFixed(2), +s.speed.toFixed(1), +s.x.toFixed(1), +s.z.toFixed(1), s.cause]; };
