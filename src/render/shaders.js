@@ -1,6 +1,6 @@
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D uNoise; uniform float uT, uScroll, uTube, uH, uClose; uniform vec3 uCam; uniform float uDir; uniform vec4 uSurf; uniform vec3 uSun; uniform float uTall;
+uniform sampler2D uNoise; uniform float uT, uScroll, uTube, uH, uClose; uniform vec3 uCam; uniform float uDir; uniform vec4 uSurf; uniform vec3 uSun; uniform float uTall, uOX;
 #define SUN uSun
 #define SUNAZ atan(uSun.x,-uSun.z)
 float bayer(vec2 p){ ivec2 i=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i.y*4+i.x])+.5)/16.-.5; }
@@ -18,10 +18,10 @@ void main(){ vP=aP; vN=aN; vS=aS; gl_Position=uVP*vec4(aP,1.); }`;
 // open-sea colour, shared by the backdrop and the flat parts of the mesh so the seam never shows
 const SEA = `
 vec3 seaCol(vec3 p,float dist,vec2 fc){
-  float z=p.z-uScroll, near=1.-smoothstep(10.,60.,dist), far=smoothstep(25.,260.,dist);
+  float z=p.z+uScroll, wx=uDir*p.x+uOX, near=1.-smoothstep(10.,60.,dist), far=smoothstep(25.,260.,dist);
   // wavelets: two crossing sets of small swells, each with a lit back, a dark front and a thin bright crest
-  float w1=texture(uNoise,vec2(p.x*.030+uT*.010,z*.105+uT*.012)).r, w2=texture(uNoise,vec2(p.x*.075-uT*.016,z*.23+uT*.026)).g, big=texture(uNoise,vec2(p.x*.008,z*.022+uT*.004)).a;
-  float hgt=w1*.62+w2*.38, slope=hgt-(texture(uNoise,vec2(p.x*.030+uT*.010,(z+.55)*.105+uT*.012)).r*.62+texture(uNoise,vec2(p.x*.075-uT*.016,(z+.55)*.23+uT*.026)).g*.38);
+  float w1=texture(uNoise,vec2(wx*.030+uT*.010,z*.105+uT*.012)).r, w2=texture(uNoise,vec2(wx*.075-uT*.016,z*.23+uT*.026)).g, big=texture(uNoise,vec2(wx*.008,z*.022+uT*.004)).a;
+  float hgt=w1*.62+w2*.38, slope=hgt-(texture(uNoise,vec2(wx*.030+uT*.010,(z+.55)*.105+uT*.012)).r*.62+texture(uNoise,vec2(wx*.075-uT*.016,(z+.55)*.23+uT*.026)).g*.38);
   float v=.215+.15*far+(big-.5)*.10+(hgt-.5)*.20*mix(.45,1.,near)+slope*.75*near;
   vec3 dir=normalize(p-uCam); float toSun=dot(normalize(vec2(dir.x,dir.z)),normalize(SUN.xz)), path=smoothstep(.955,1.,toSun);
   // the board sits in the water: soft shade beneath, rings spreading away
@@ -32,7 +32,7 @@ vec3 seaCol(vec3 p,float dist,vec2 fc){
   // sky in the water: peach towards the horizon and on tilted facets
   float sky=smoothstep(.56,.74,hgt+slope*1.6+far*.13+path*.10); 
   if(far>.12&&sky>.55-.2*far) c=mix(c,mix(vec3(120,170,190),vec3(236,176,160),smoothstep(.75,.99,toSun))/255.,.30+.35*far);
-  float g=texture(uNoise,vec2(p.x*.055+uT*.013,z*.32-uT*.02)).r, g2=texture(uNoise,vec2(p.x*.13-uT*.02,z*.5+uT*.03)).g;
+  float g=texture(uNoise,vec2(wx*.055+uT*.013,z*.32-uT*.02)).r, g2=texture(uNoise,vec2(wx*.13-uT*.02,z*.5+uT*.03)).g;
   if(g>.83&&near>.05) c=W[7]/255.;
   if(g>.885&&near>.05) c=W[9]/255.;
   if(path>.02){ float core=smoothstep(.975,1.,toSun), k=g*.50+g2*.50+core*.17+path*.05-.05*far; vec3 g0=mix(vec3(150,110,140),vec3(240,150,124),core)/255.;
@@ -41,7 +41,7 @@ vec3 seaCol(vec3 p,float dist,vec2 fc){
   return c;
 }`;
 export const MESH_FS = HEAD + SEA + `
-in vec3 vP; in vec3 vN; in vec4 vS; out vec4 o; uniform float uWhite;
+in vec3 vP; in vec3 vN; in vec4 vS; out vec4 o; uniform float uWhite, uFoam;
 void main(){
   vec2 fc=gl_FragCoord.xy; vec3 N=normalize(vN), Vw=uCam-vP; float dist=length(Vw); Vw/=dist;
   float sf=vS.x-uScroll, age=vS.y, row=vS.z, hol=vS.w, h=vP.y/uH, x=vP.x;
@@ -82,7 +82,7 @@ void main(){
   float white=smoothstep(close-.75,close+.15,age)*smoothstep(1.6,3.,row)*(1.-smoothstep(18.2,20.4,row));
   fa+=white*1.1*exp(-max(age-close-2.5,0.)*.26)*uWhite;
   fa+=smoothstep(.6,2.5,age)*smoothstep(17.,18.,row)*.62*exp(-max(age-close,0.)*.16)*uWhite;          // foam trailing out the back
-  float thr=1.-fa;
+  fa*=uFoam; float thr=1.-fa;
   float pat=max(web,cloud*.95*step(.45,fa));
   float curtain=outer*step(row,16.6)*smoothstep(.1,.5,age)*(1.-white);
   if(curtain>.5) pat=st2*.55+texture(uNoise,vec2(x*.5,sf*.05)).r*.6;
@@ -110,8 +110,9 @@ in vec2 v; out vec4 o; uniform mat3 uRay; uniform vec2 uFoc;
 const vec3 S[9]=vec3[9](vec3(255,226,176),vec3(255,206,160),vec3(246,190,166),vec3(214,190,190),vec3(172,196,212),vec3(130,190,218),vec3(94,170,212),vec3(66,144,198),vec3(48,118,180));
 void main(){
   vec2 fc=gl_FragCoord.xy; vec3 r=normalize(uRay*vec3(v.x*uFoc.x*uDir,v.y*uFoc.y,-1.));
-  float az=atan(r.x,-r.z), el=r.y;
+  float az=atan(r.x,-r.z), el=r.y, sunAz=uDir*SUNAZ;
   if(el<-.0005){ float d=uCam.y/-r.y; vec3 HZ=mix(vec3(84,146,178),vec3(236,184,156),smoothstep(.5,.0,abs(az-SUNAZ)))/255.; vec3 p=uCam+r*d; o=vec4(d>900.?HZ:mix(seaCol(p,d,fc),HZ,step(.6+bayer(fc)*.6,smoothstep(120.,620.,d))),1.); return; }
+  az*=uDir; // sky and land keep their place whichever way the wave peels
   float sd=acos(clamp(dot(r,SUN),-1.,1.)), by=bayer(fc);
   float s=pow(el,.60)*13.5-exp(-sd*2.2)*2.4; vec3 c=S[int(clamp(floor(s+by*.34),0.,8.))]/255.;
   // sun: hard disc, two stepped halos
@@ -126,7 +127,7 @@ void main(){
     float mass=texture(uNoise,vec2(az*sc*.22+uT*(.0009+.0010*I)*.35+I*.53+.12,.21+I*.3)).a, top=base+hgt*smoothstep(.42,.86,mass);
     float puff=texture(uNoise,cp*1.5).a*.55+texture(uNoise,cp*3.6).a*.30+texture(uNoise,cp*7.5).a*.15;
     float y=(el-base)/max(.001,top-base), edge=puff-.30-.52*y*y;
-    if(el>base+ (puff-.5)*.012&&mass>.42&&edge>0.){ vec2 to=normalize(vec2(SUN.x/-SUN.z-az,.16-el+.10))*.022;
+    if(el>base+ (puff-.5)*.012&&mass>.42&&edge>0.){ vec2 to=normalize(vec2(tan(sunAz)-az,.16-el+.10))*.022;
       vec2 cq=cp+to*vec2(sc*.62,sc*.95); float p2=texture(uNoise,cq*1.5).a*.55+texture(uNoise,cq*3.6).a*.30+texture(uNoise,cq*7.5).a*.15;
       float l=.40+(puff-p2)*4.6+y*.42-smoothstep(.10,.0,edge)*-.16+exp(-sd*2.4)*.22+by*.07;
       c=l>.86?vec3(255,248,226)/255.:l>.64?vec3(255,226,196)/255.:l>.44?vec3(244,194,180)/255.:l>.24?vec3(206,168,186)/255.:vec3(158,150,188)/255.; } }
@@ -141,7 +142,7 @@ void main(){
   if(el<hill){ float k=texture(uNoise,vec2(az*5.,el*13.)).a+(el/hill)*.35-.12; c=k>.78?vec3(126,176,122)/255.:k>.60?vec3(78,142,112)/255.:k>.42?vec3(48,108,104)/255.:vec3(34,80,92)/255.; if(el<.0052) c=vec3(244,214,164)/255.; }
   // gulls
   for(int i=0;i<4;i++){ float I=float(i), t=uT*(.011+.003*I)+I*.41; vec2 b=vec2(mix(.75,-1.3,fract(t*.35+I*.23)),.19+.035*sin(t*5.+I)+.022*I); vec2 e=(vec2(az,el)-b)/(.0145-.0018*I); float flap=.55*sin(uT*(6.+I))*step(.0,sin(uT*.7+I*2.)); float ax=abs(e.x), wy=ax*1.5-ax*ax*(1.25-flap); if(ax<1.&&abs(e.y-wy)<.17+.12*(1.-ax)) c=vec3(74,72,104)/255.; }
-  if(el<.0026) c=mix(vec3(150,196,204),vec3(255,232,190),smoothstep(.45,.0,abs(az-SUNAZ)))/255.;
+  if(el<.0026) c=mix(vec3(150,196,204),vec3(255,232,190),smoothstep(.45,.0,abs(az-sunAz)))/255.;
   o=vec4(c,1.);
 }`;
 export const PART_VS = `#version 300 es

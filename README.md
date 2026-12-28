@@ -24,6 +24,7 @@ closes on the surfer. A perfect pop-up is the fastest drop; early, late or no pr
 On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pump, or grab in the air. The buttons do the same jobs. Upright and sideways are both framed for play: turn the phone, or tap TURN if rotation is locked.
 
 The stick points where the board should go. Let go and the surfer trims on their own.
+Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
 In the air: left/right spins, up/down flips, let go to spot the landing. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
 

@@ -4,6 +4,7 @@ const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
 const rot = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), x = cross(k, v), d = dot(k, v) * (1 - c); return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d]; };
 export class Actor {
   constructor() { this.main = new SpriteRaster('surfer'); this.loose = new SpriteRaster('board'); this.pose = new Pose(); this.fwd = [1, 0, 0]; this.up = [0, 1, 0]; }
+  mirror() { this.fwd = [-this.fwd[0], this.fwd[1], this.fwd[2]]; this.up = [-this.up[0], this.up[1], this.up[2]]; }
   update(s, r, wave, dt, time) {
     const st = s.state, air = s.mode === 'air', wipe = st === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', o = this.pose.out; let sl = s.riding || s.mode === 'catch' ? s.slope : s.mode === 'water' ? Math.atan(s.pitchTo || 0) : air ? .5 : .05;
     if (s.riding && s.f > .8) sl *= 1 - (s.f - .8) * .8;

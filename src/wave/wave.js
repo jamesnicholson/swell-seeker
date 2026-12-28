@@ -62,6 +62,10 @@ export class Wave {
   surfaceY(c, z) { let y = -9; for (let i = 0; i < ROWS - 1; i++) { const a = c.Z[i], b = c.Z[i + 1];
     if ((a - z) * (b - z) <= 0 && a !== b) y = Math.max(y, lerp(c.Y[i], c.Y[i + 1], (z - a) / (b - a))); } return y < -8 ? 0 : y; }
 
+  floorY(c, z, y) { // the water someone at height y would land on: the highest surface not above their head, else the lowest there is
+    let best = -9, low = 99; for (let i = 0; i < ROWS - 1; i++) { const a = c.Z[i], b = c.Z[i + 1]; if ((a - z) * (b - z) <= 0 && a !== b) { const h = lerp(c.Y[i], c.Y[i + 1], (z - a) / (b - a)); low = Math.min(low, h); if (h <= y + .5) best = Math.max(best, h); } }
+    return best > -8 ? best : low < 98 ? low : 0; }
+
   // Whole visible mesh. Per vertex: position3, normal3, flow distance, age, control row, hollowness
   build(centreX) {
     const V = this.verts, x0 = Math.floor((centreX - 50) / CDX) * CDX, Z = this.col.Z, Y = this.col.Y; this.x0 = x0;

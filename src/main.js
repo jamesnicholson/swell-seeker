@@ -29,8 +29,12 @@ class App {
       if (wet || m === 'tumble' && s.z < -1) u = { ...t, yaw: .30, d: 11, h: 1.0 + .84 * H * passing, pitch: .02 - .24 * passing };
       else if (m === 'tumble') u = { ...t, yaw: .42, d: 12, y: H * .5, h: .8, pitch: -.02 };
       else { const air = m === 'air' ? 1 : 0; u = { ...t, x: t.x - .3, y: lerp(H * .40, s.y, air ? .72 : .30), yaw: lerp(.74, 1.02, tube), d: lerp(9.2 * big, 6.6, tube) + air * 2.6, h: lerp(-.35, -.55, tube) - air * .6, pitch: lerp(.10, .16, tube) + air * .02 }; }
+      // The drop: as the wave lifts you the view climbs over the ledge to look down the face, hangs there while the ring closes, then plunges with you and bottoms out low.
+      if (m === 'catch' && s.state === S.CATCH) { const up = smooth(0, .55, s.t); u.h += 4.3 * up; u.pitch -= .47 * up; u.yaw -= .22 * up; u.d -= 2.6 * up; u.fov += .05 * up; }
+      else if (s.riding || m === 'catch') { const low = 1 - smooth(.6, 1.8, this.sinceDrop); u.h -= .55 * low; u.pitch += .07 * low; u.fov += .16 * low; }
       for (const k in t) t[k] = lerp(t[k], u[k], tall); }
-    const c = this.cam; if (!c || Math.abs(c.x - t.x) > 40) this.cam = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 : 4, dt);
+    this.sinceDrop = s.state === S.CATCH ? 0 : (this.sinceDrop ?? 9) + dt; const plunge = tall && s.state !== S.CATCH && this.sinceDrop < 1 ? .8 : 1; // fall with the surfer, not ahead of them
+    const c = this.cam; if (!c || Math.abs(c.x - t.x) > 40) this.cam = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 : 4 * plunge, dt);
     const q = this.cam, sh = this.shake * .16, y = Math.max(.7, q.y + q.h); this.shake = damp(this.shake, 0, 5, dt);
     this.r.camera({ x: q.x + Math.sin(q.yaw) * q.d + (Math.random() - .5) * sh, y: y + (Math.random() - .5) * sh, z: q.z + Math.cos(q.yaw) * q.d, yaw: q.yaw, pitch: q.pitch, fov: q.fov }, w.dir);
   }
@@ -54,11 +58,16 @@ class App {
     if (s.covered && R() < dt * 26) fx.add({ x: s.x - 2 + R() * 5, y: s.y + .5 + R() * 1.6, z: s.z + R() * .8, vx: 2 + R() * 4, vy: -R(), size: .03 + R() * .06, life: .5, g: 3, bias: 3 });
     this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt, this.r.tall); fx.update(dt, w);
   }
-  tick(real, inp) { // advance by real seconds and draw; after a turn the sea holds still, then eases back to speed
+  carry(g, dt) { // the wave's frame moves when a new wave is born: bring camera, foam and sea along with it
+    const c = this.cam, r = this.r; if (this.cuts !== g.cuts) { this.cuts = g.cuts; this.cam = null; this.fx.clear(); r.sunSide = g.wave.dir; g.shift = null; }
+    const m = g.shift; g.shift = null; if (m) { this.fx.shift(m); if (c) { c.z += m.dz; if (m.flip) { c.x = 2 * m.x - c.x; c.yaw *= -1; } } if (m.flip) { r.ox = (r.ox || 0) - g.wave.dir * 2 * m.x; this.actor.mirror(); } }
+    r.sunSide = damp(r.sunSide, g.wave.dir, 1.6, dt);
+  }
+  tick(real, inp) { // advance by real seconds and draw; after a turn the sea holds still, then eases back to speed; the last wave's foam fizzes out before the next is born
     this.orient(); this.settle = Math.min(9, (this.settle ?? 9) + real); const g = this.game, dt = this.paused ? (this.stepOnce ? 1 / 60 : 0) : Math.min(.05, real) * this.slow * smooth(.5, 1.5, this.settle); this.stepOnce = false; inp = inp || this.input.read(g.wave.dir); if (this.held) { inp.aP ||= this.held.aP; inp.bP ||= this.held.bP; this.held = null; }
     this.acc += dt; let n = 0; while (this.acc >= STEP) { g.step(inp); inp.aP = inp.bP = false; this.acc -= STEP; n++; } if (!n && (inp.aP || inp.bP)) this.held = inp;
     g.fps = damp(g.fps || 60, 1 / Math.max(.001, real), 2, real);
-    g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; v.tube = g.surfer.tube; v.flash = this.flash; { const s = g.surfer, wet = s.mode === 'water' || s.mode === 'recover'; this.rip = damp(this.rip || 0, wet ? (s.state === S.FLOAT ? 1 : .7) : 0, 3, real); v.surf = [s.x, s.z, this.rip, wet ? 1 : 0]; } v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
+    this.carry(g, dt); g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; { const s = g.surfer; v.foam = s.mode === 'water' || s.mode === 'recover' ? smooth(-23, -11, s.z) : 1; } v.tube = g.surfer.tube; v.flash = this.flash; { const s = g.surfer, wet = s.mode === 'water' || s.mode === 'recover'; this.rip = damp(this.rip || 0, wet ? (s.state === S.FLOAT ? 1 : .7) : 0, 3, real); v.surf = [s.x, s.z, this.rip, wet ? 1 : 0]; } v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
   }
   run() { const f = t => { const d = this.last ? (t - this.last) / 1000 : 1 / 60; this.last = t; requestAnimationFrame(f); if (!this.manual) this.tick(d); }; requestAnimationFrame(f); }
 }

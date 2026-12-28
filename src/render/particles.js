@@ -17,6 +17,8 @@ export class Particles {
     for (let n = this.rate('drift', 170, dt); n--;) { const x = cx - 30 + R() * 45, a = w.ageAt(x); if (a > -1.1 && a < .7) { w.meshPoint(x, 62 + R() * 6, m); this.add({ x, y: m.y + .05, z: m.z, vx: -.6, vy: 1 + R() * 2.4, vz: -2.5 - R() * 3, size: .03 + R() * .09, life: .5 + R() * .8, g: 4, drag: 1 }); } }
     for (let n = this.rate('plume', 210 * tall, dt); n--;) { const x = cx - 14 + R() * 24, a = w.ageAt(x), k = Math.exp(-Math.pow((a + .1) / .8, 2)); if (R() < k) { w.meshPoint(x, 60 + R() * 6, m); const f = R(); this.add({ x, y: m.y + .05, z: m.z, vx: -1.2 - R() * 1.6, vy: 2.4 + f * 4.6, vz: -1.5 - R() * 2.5, size: .03 + (1 - f) * R() * .13, life: .8 + R() * 1.1, g: 3.6, drag: .9 }); } } // upright: the wind throws the crest high into the sky
   }
+  shift({ flip, x, dz }) { this.p = this.p.filter(q => !q.trail); for (const q of this.p) { q.z += dz; if (flip) { q.x = 2 * x - q.x; q.vx *= -1; } } }
+  clear() { this.p.length = 0; }
   spit(w, x) { const m = w.meshPoint(x, 28, {}); for (let i = 0; i < 46; i++) this.add({ x: x + Math.random() * 1.5, y: m.y * (.5 + Math.random() * .7), z: m.z + .5 + Math.random() * 1.6, vx: 9 + Math.random() * 8, vy: Math.random() * 2, vz: Math.random() * 1.4, size: .15 + Math.random() * .5, life: .4 + Math.random() * .5, g: 1, drag: 1.4, kind: 1, grow: 1.2 }); }
   trail(x, row, size, life = .9) { this.add({ x, row, size, life, kind: 0, bias: 5, trail: 9 }); }
   update(dt, w) {
