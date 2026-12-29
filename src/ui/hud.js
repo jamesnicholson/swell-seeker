@@ -6,7 +6,7 @@ export class Hud {
     if (e.type === 'trick') { this.pops.unshift({ t: e.name, p: '+' + e.pts, age: 0 }); this.pops.length = Math.min(4, this.pops.length); }
     if (e.type === 'wipe') say(e.cause, CORAL, 2.2); if (e.type === 'closeout') say(this.finish ? 'CLOSING! HIT THE LIP AND FLY' : 'CLOSEOUT! GO UP AND OVER', GOLD, 3.2, 1); if (e.type === 'star') say(['', 'ONE STAR!', 'TWO STARS!', 'THREE STARS!'][e.n], GOLD, 1.6); if (e.type === 'exit') say(e.clean ? 'KICKED OUT CLEAN' : 'OFF THE SHOULDER', TEAL, 1.6, 1); if (e.type === 'catch') this.msg = null; if (e.type === 'miss') say(e.why, CORAL, 2.4, 1); if (e.type === 'pop') say(...{ perfect: ['PERFECT!', GOLD, 1.2], good: ['GOOD DROP', TEAL, 1, 1], early: ['TOO EARLY', CORAL, 1, 1], late: ['LATE DROP', CORAL, 1, 1], slow: ['SLOW TO YOUR FEET', CORAL, 1.2, 1] }[e.q]); if (e.type === 'barrelOut') say(e.t.toFixed(1) + 'S BARREL!', GOLD, 1.8); }
   kind() { this.named = 0; } // announce the kind of wave on its way
-  star(x, y, col) { const c = this.c; c.fillStyle = col; [[3, 0, 1], [3, 1, 1], [0, 2, 7], [1, 3, 5], [1, 4, 5], [1, 5, 2], [4, 5, 2]].forEach(([a, b, w]) => c.fillRect(x + a, y + b, w, 1)); }
+  star(x, y, col) { const c = this.c, put = (ox, oy, cl) => { c.fillStyle = cl; [[3, 0, 1], [3, 1, 1], [0, 2, 7], [1, 3, 5], [1, 4, 5], [1, 5, 2], [4, 5, 2]].forEach(([a, b, w]) => c.fillRect(x + a + ox, y + b + oy, w, 1)); }; if (col === GOLD) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(a, b, INK); put(0, 0, col); } // inked, so gold still reads against the sun
   goal(s, w, W) { // what this wave is asking for, and how it is going
     const g = s.goal, wet = s.mode === 'water', d = wet && !s.passed ? w.kind.goal : g.def; if (!d) return; const v = wet && !s.passed ? 0 : g.value, n = wet && !s.passed ? 0 : g.stars, next = d.steps[Math.min(2, n)], f = x => d.unit === 'S' ? x.toFixed(1) : Math.floor(x);
     text(this.c, d.label, W - 8, 28, TEAL, 1, 1); text(this.c, f(v) + '/' + next + (d.unit ? ' ' + d.unit : ''), W - 8, 39, CREAM, 1, 1); for (let i = 0; i < 3; i++) this.star(W - 8 - 27 + i * 10, 50, i < n ? GOLD : 'rgba(4,16,42,.55)');
@@ -14,7 +14,7 @@ export class Hud {
   sections(r, s, w, W, H, my) { // call the next stretch of wave before you get to it, and say what to do once you are there
     const go = s.riding && !s.warned, here = go && w.segAt(s.x + 3), next = go && w.segs.find(q => q.x0 > s.x + 3 && q.x0 < s.x + 34 && SECTIONS[q.type].ahead && q.x0 < w.end - 40);
     if (next) { const x = next.x0 + 3, q = r.project(x, w.heightAt(x) + .7, 0), px = Math.max(28, Math.min(W - 28, q.x)), py = Math.max(74, q.y - 12), c = this.c; if (q.w > .5) { text(c, SECTIONS[next.type].ahead, px, py - 10, GOLD, 1, .5); c.fillStyle = INK; for (let i = 0; i < 5; i++) c.fillRect(px - 5 + i, py - 1 + i, 10 - i * 2, 2); c.fillStyle = GOLD; for (let i = 0; i < 4; i++) c.fillRect(px - 4 + i, py + i, 8 - i * 2, 1); } }
-    if (here && !here.made && SECTIONS[here.type].now && !s.covered && !(this.msg && this.msg.age < this.msg.life)) text(this.c, SECTIONS[here.type].now, W / 2, my, GOLD, 1, .5);
+    if (here && !here.made && SECTIONS[here.type].now && (here.type !== 'fat' || s.age < -.8) && /* cut back only when there is room to */ !s.covered && !(s.nose > .3) && !(this.msg && this.msg.age < this.msg.life)) text(this.c, SECTIONS[here.type].now, W / 2, my, GOLD, 1, .5);
   }
   btn(b, label, on) { const c = this.c; c.fillStyle = on ? 'rgba(255,210,122,.55)' : 'rgba(4,16,42,.38)'; for (let y = -b.r; y <= b.r; y++) { const w = Math.round(Math.sqrt(b.r * b.r - y * y)); c.fillRect(b.x - w, b.y + y, w * 2, 1); } c.fillStyle = on ? CREAM : 'rgba(255,246,220,.55)'; for (let a = 0; a < 120; a++) c.fillRect(Math.round(b.x + Math.cos(a / 19.1) * b.r), Math.round(b.y + Math.sin(a / 19.1) * b.r), 1, 1); text(c, label, b.x, b.y - 3, CREAM, 1, .5); }
   draw(app, dt) {
@@ -22,7 +22,7 @@ export class Hud {
     this.shown += (s.combo.total - this.shown) * Math.min(1, dt * 8); text(c, Math.round(this.shown).toLocaleString('en-US'), 10, 9, CREAM, 2);
     if (s.combo.mult) { text(c, s.combo.pts + ' X' + (1 + (s.combo.mult - 1) * .25).toFixed(2), 10, 28, GOLD); c.fillStyle = INK; c.fillRect(9, 38, 62, 4); c.fillStyle = GOLD; c.fillRect(10, 39, Math.round(60 * Math.min(1, s.combo.timer / 3.2)), 2); }
     this.pops = this.pops.filter(p => (p.age += dt) < 2.2); this.pops.forEach((p, i) => { const x = 10 - Math.max(0, .15 - p.age) * 200; const tw = text(c, p.t, x, 48 + i * 11, i ? TEAL : CREAM); text(c, p.p, x + tw + 6, 48 + i * 11, GOLD); });
-    if (this.msg && (this.msg.age += dt) < this.msg.life) { const m = this.msg, big = m.t.length * 12 > W - 40 ? 1 : m.big; text(c, m.t, W / 2, my - Math.round(Math.max(0, .12 - m.age) * 80), m.col, big, .5); }
+    if (this.msg && (this.msg.age += dt) < this.msg.life) { const m = this.msg, big = m.t.length * 12 > W - 40 ? 1 : m.big; text(c, m.t, W / 2, my + (s.covered ? tall ? 10 : 46 : 0) - Math.round(Math.max(0, .12 - m.age) * 80), m.col, big, .5); }
     this.finish = w.kind.finish; this.goal(s, w, W); this.sections(r, s, w, W, H, my);
     if (this.named < 5 && s.mode === 'water' && WAVES[app.cfg.now]) { this.named += dt; if (!(this.msg && this.msg.age < this.msg.life)) { text(c, 'NEXT WAVE - ' + (r.phase || ''), W / 2, my - 2, TEAL, 1, .5); text(c, WAVES[app.cfg.now].name.toUpperCase(), W / 2, my + 10, GOLD, 2, .5); text(c, WAVES[app.cfg.now].tip || '', W / 2, my + 30, CREAM, 1, .5); } }
     if (s.covered && s.tubeTime > .2) text(c, s.tubeTime.toFixed(1), W / 2, tall ? 74 : 62, CREAM, 3, .5);
@@ -39,7 +39,7 @@ export class Hud {
   }
   lineup(game, r, s, w, W, H) { // in the water: where to sit, when it arrives, and whether you are paddling hard enough
     const c = this.c, sx = w.peak + 6, dz = s.z, dx = sx - s.x, off = Math.abs(dx) > 3.5; let need = 0;
-    if (dz > 0 && w.t > 0) {
+    if (dz > 0 && w.t > 0 && !s.passed) {
       if (off) { const q = r.project(sx, w.surfaceY(w.sample(sx), dz) + 1.3, dz), b = Math.round(Math.sin(game.time * 6) * 2), x = Math.max(32, Math.min(W - 32, q.x)), y = Math.max(70, Math.min(H - 60, q.y)); c.fillStyle = INK; for (let i = 0; i < 7; i++) c.fillRect(x - 7 + i, y + b - 1 + i, 14 - i * 2, 2); c.fillStyle = GOLD; for (let i = 0; i < 5; i++) c.fillRect(x - 5 + i, y + b + i, 10 - i * 2, 1); text(c, 'TAKE-OFF', x, y + b - 11, GOLD, 1, .5); w.sample(s.x); }
       const eta = (dz - 7) / w.speed, now = eta < 1.7; need = now ? s.need : 0; const right = dx * w.dir > 0;
       text(c, now ? s.momentum < need ? 'PADDLE HARDER!' : 'KEEP PADDLING!' : off ? (right ? 'PADDLE RIGHT >' : '< PADDLE LEFT') : 'GOOD SPOT - WAVE IN ' + Math.ceil(eta), W / 2, H - 28, now ? s.momentum < need ? CORAL : GOLD : off ? CREAM : TEAL, now ? 2 : 1, .5);

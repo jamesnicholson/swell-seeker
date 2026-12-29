@@ -56,7 +56,7 @@ export class Pose {
   target(s, time, sea) {
     const st = s.state, w = this.w, c = Math.min(1, s.crouch), set = (turn, look = [1, .02, .12], elbow = -1) => Object.assign(w, { turn, look, elbow, toe: 0, roll: 0, pitch: 0, sink: 0, wade: 0, lift: 0 });
     switch (st) {
-      case S.FLOAT: return this.sit(s, time, sea);
+      case S.FLOAT: if (s.passed && s.drop) { set(.4, [.9, -.15, .2]); return P.land; } return this.sit(s, time, sea);
       case S.PADDLE: case S.CATCH: { const q = this.paddle(s, time); if (st === S.CATCH) w.wade = 0; return q; }
       case S.RECOVER: { if (s.t > .65) return this.sit(s, time, sea); const q = copy(P.cling); q[5][0] += .15 * Math.sin(time * 6); q[6][0] -= .15 * Math.sin(time * 6); Object.assign(w, { turn: .6, toe: 1, roll: 0, elbow: 1, pitch: .04, sink: .06, look: [.5, .25, -.8], wade: 1, lift: 0 }); return q; }
       case S.POPUP: { if (s.t < .2) { set(1.2, [1, .05, 0]); return P.popup; } set(.7); return P.crouch; }

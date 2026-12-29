@@ -34,7 +34,7 @@ class App {
       if (m === 'catch' && s.state === S.CATCH) { const up = smooth(0, .55, s.t); u.h += 4.3 * up; u.pitch -= .47 * up; u.yaw -= .22 * up; u.d -= 2.6 * up; u.fov += .05 * up; }
       else if (s.riding || m === 'catch') { const low = 1 - smooth(.6, 1.8, this.sinceDrop); u.h -= .55 * low; u.pitch += .07 * low; u.fov += .16 * low; }
       for (const k in t) t[k] = lerp(t[k], u[k], tall); }
-    if (!wet && m !== 'tumble') { t.yaw += (kc.yaw || 0) * (1 - tube); t.y += kc.y || 0; }
+    if (!wet && m !== 'tumble') { t.yaw += (kc.yaw || 0) * (1 - tube); t.y += kc.y || 0; t.x -= (kc.x || 0) * (tall || 0); } // a longboard needs room behind it upright
     this.sinceDrop = s.state === S.CATCH ? 0 : (this.sinceDrop ?? 9) + dt; const plunge = tall && s.state !== S.CATCH && this.sinceDrop < 1 ? .8 : 1; // fall with the surfer, not ahead of them
     const c = this.cam; if (!c || Math.abs(c.x - t.x) > 40) this.cam = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 : 4 * plunge, dt);
     const q = this.cam, sh = this.shake * .16, y = Math.max(.7, q.y + q.h); this.shake = damp(this.shake, 0, 5, dt);
