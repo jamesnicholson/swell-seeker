@@ -98,3 +98,24 @@ test('kinds of wave are what they say', () => {
   const c = defaults(); setWave(c, 'onshore'); setWave(c, 'classic'); assert.deepEqual(c, defaults(), 'going back to classic leaves nothing behind');
   const m = defaults(); setWave(m, 'mixed'); const g = new Game(m, rng(8)), seen = [m.now]; for (let i = 0; i < 40; i++) { g.newWave(); assert.notEqual(m.now, seen.at(-1)); seen.push(m.now); } assert.equal(new Set(seen).size, kinds.length - 1, 'a mixed set gets round to every kind');
 });
+
+// ---- what makes each wave its own ---------------------------------------------------------
+const weave=(s,i)=>{if(s.f<.3)s.u=1;if(s.f>.8)s.u=0;i.x=.75;i.y=s.u?.8:-.8},hitLip=(s,i)=>{if(s.f<.22)s.u=1;if(s.state===S.LAND)s.u=0;i.x=.55;i.y=s.u?1:-.8;if(!s.u)i.a=(s.t*5|0)%2};
+const smart=(s,i,g)=>{const w=g.wave,k=w.kind,q=w.segAt(s.x+4),ty=q&&!q.made?q.type:'';
+ if(s.mode==='air'){i.x=s.t>.1&&s.t<.42?1:0;return} if(s.mode==='floater')return; if(!s.riding)return;
+ if(s.warned){i.y=1;if(!k.finish)i.b=1;return}
+ if(k.nose){if(s.balance<.45)s.rest=1;if(s.balance>.95)s.rest=0;if(s.rest)i.x=1;else i.b=1;return}
+ if(ty==='foam'){i.x=.45;i.y=1;return}
+ if(ty==='ramp')return hitLip(s,i);
+ if(ty==='barrel'){if(s.covered){i.x=1;i.a=s.age>1.6&&(s.t*5|0)%2}else if(s.age<.6){i.b=1;i.x=.8;i.y=(.42-s.f)*2}else i.x=1;return}
+ if(ty==='fat'){if(s.age<-1.2)s.cut=1;if(s.age>-.4)s.cut=0;if(s.cut){i.x=-1;i.y=.15}else i.x=1;return}
+ if(s.age>.35&&!s.covered){i.x=1;i.a=(s.t*5|0)%2;return}
+ if(k.name==='Big waves'&&s.age<-.6){if(s.f>.86)s.dn=1;if(s.f<.16)s.dn=0;i.x=s.dn?.35:.8;i.y=s.dn?-1:.8;return}
+ weave(s,i)};
+
+function chase(kind, secs, seeds = [3, 34, 65]) { let best = 0, clean = 0, n = 0; for (const seed of seeds) { const c = defaults(); setWave(c, kind); const g = new Game(c, rng(seed)), s = g.surfer; let a0 = 0;
+  for (let q = 0; q < 120 * secs; q++) { const i = { x: 0, y: 0, a: 0, b: 0 }; if (s.mode === 'water') { if (s.z > 0) Object.assign(i, line(s, g, g.wave.peak + 6 - s.x)); } else if (s.state === S.CATCH) i.a = s.popOff > -.02; else smart(s, i, g);
+    i.aP = i.a && !a0; a0 = i.a; g.step(i); assert.ok(Number.isFinite(s.x + s.y + s.z + s.speed)); for (const e of s.events) { if (e.type === 'exit' || e.type === 'wipe') { n++; clean += e.type === 'exit'; best = Math.max(best, s.goal.stars); } } s.events.length = 0; } } return { best, clean, n }; }
+for (const k of kinds.filter(k => k !== 'mixed')) test('goal: doing what ' + k + ' asks for earns stars', () => { const r = chase(k, 90); console.log(k, r); assert.ok(r.best >= 2, 'stars ' + r.best); assert.ok(r.clean / r.n > .25, 'survivable'); });
+test('sections: a folding section breaks before the curl gets there, and the wave is clean again after it', () => { const c = defaults(); setWave(c, 'onshore'); const w = new Game(c, rng(4)).wave, q = w.segs.find(s => s.type === 'foam'), mid = (q.x0 + q.x1) / 2; w.t = w.startT + w.tb[Math.round((q.x0 - 3 - w.peak + 70) / .5)]; assert.ok(w.ageAt(mid) > .3, 'broken ahead'); assert.ok(w.ageAt(q.x0 - 3) < .1); assert.ok(w.ageAt(q.x1 + 4) < -.5, 'open water beyond'); });
+test('the light is always a sane colour, at every hour, in every place, and midnight joins up', async () => { const { Light, PLACES, timeAt } = await import('../src/render/looks.js'); for (const p in PLACES) for (let h = 0; h < 24; h += .5) { const L = new Light(), o = L.toward(p, h, 1); assert.ok(L.phase); assert.equal(o.water.length, 36); assert.equal(o.sky.length, 27); for (const v of [...o.water, ...o.sky]) assert.ok(v >= 0 && v <= 300, p + h + ' ' + v); const lum = i => o.water[i * 3] * .3 + o.water[i * 3 + 1] * .6 + o.water[i * 3 + 2] * .1; assert.ok(lum(11) > lum(1) + 45, 'the wave stays readable: ' + p + ' at ' + h); } const a = timeAt(23.99), b = timeAt(0); a.sky.forEach((v, i) => assert.ok(Math.abs(v - b.sky[i]) < 2)); for (const k in WAVES) if (k !== 'mixed') assert.ok(PLACES[WAVES[k].look], k); });

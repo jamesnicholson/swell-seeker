@@ -1,4 +1,4 @@
-import * as SH from './shaders.js';
+import * as SH from './shaders.js'; import { Light } from './looks.js'; import { tintSea } from './sprite.js';
 import { ROWS } from '../wave/profile.js';
 import { TV } from './track.js';
 import { COLS, STRIDE } from '../wave/wave.js';
@@ -43,7 +43,7 @@ export class Renderer {
       this.n = k; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); });
     this.parts = vao(() => { this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, 2000 * 32, gl.DYNAMIC_DRAW); attr([4, 4], 8); });
     this.trk = vao(() => { this.tb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.tb); gl.bufferData(gl.ARRAY_BUFFER, 240 * TV * 4, gl.DYNAMIC_DRAW); attr([4, 4], TV); });
-    this.tex = {}; this.cam = { x: 0, y: 2, z: 12, yaw: .4, pitch: 0 }; this.vp = new Float32Array(16); this.resize();
+    this.light = new Light(); this.lit = this.light.now; this.tex = {}; this.cam = { x: 0, y: 2, z: 12, yaw: .4, pitch: 0 }; this.vp = new Float32Array(16); this.resize();
   }
   // Called every frame: an embedded page can start at 0x0 and grow without ever sending a resize event.
   resize() {
@@ -58,10 +58,12 @@ export class Renderer {
     V[12] = -d(R) * X; V[13] = -d(U) * Y; V[14] = -d(F) * A + B; V[15] = -d(F); this.px = this.h / 2 / tanY;
   }
   project(x, y, z) { const V = this.vp, w = V[3] * x + V[7] * y + V[11] * z + V[15]; return { x: ((V[0] * x + V[4] * y + V[8] * z + V[12]) / w * .5 + .5) * this.w, y: (.5 - (V[1] * x + V[5] * y + V[9] * z + V[13]) / w * .5) * this.h, w, d: (V[2] * x + V[6] * y + V[10] * z + V[14]) / w }; }
+  weather(name, hour, k) { this.lit = this.light.toward(name, hour, k); this.phase = this.light.phase; tintSea(this.lit.water); }
   // Upright: higher, and behind the breaking lip. When the next wave peels the other way the sun drifts across with the camera.
-  sun() { const k = this.tall, az = (this.sunSide ?? 1) * (.06 + .46 * k) * -this.dir, el = .154 + .15 * k, c = Math.cos(el); return [Math.sin(az) * c, Math.sin(el), -Math.cos(az) * c]; }
+  sun() { const k = this.tall, az = (this.sunSide ?? 1) * (.06 + .46 * k) * -this.dir, el = (.154 + .15 * k) * this.lit.high, c = Math.cos(el); return [Math.sin(az) * c, Math.sin(el), -Math.cos(az) * c]; }
   use(P, g) { const gl = this.gl, u = P.u; gl.useProgram(P.p); const f = (k, v) => u[k] && gl.uniform1f(u[k], v);
     f('uT', g.time); f('uOX', this.ox || 0); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uTall', this.tall); f('uFoam', g.foam ?? 1); if (u.uSun) gl.uniform3f(u.uSun, ...this.sun()); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0); f('uChop', g.wave.cfg.wave.chop);
+    const L = this.lit; if (u['uW[0]']) gl.uniform3fv(u['uW[0]'], L.water); if (u['uS[0]']) gl.uniform3fv(u['uS[0]'], L.sky); for (const [n, v] of [['uGlow', L.glow], ['uFoamT', L.foam], ['uAmb', L.amb], ['uCloudT', L.cloud]]) if (u[n]) gl.uniform3f(u[n], ...v); f('uSunny', L.sun); f('uMoon', L.moon); f('uBed', L.bed); f('uCover', L.cover); f('uLand', L.land);
     if (u.uSurf) gl.uniform4f(u.uSurf, ...(g.surf || [0, 0, 0, 0])); if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
   draw(g) {
     const gl = this.gl, P = this.P; gl.viewport(0, 0, this.w, this.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.noise);

@@ -24,6 +24,7 @@ const P = {
   method: [[-.1,.42,.16],  [.06,.8,.08],    [.14,1.08,.12],  [.16,.08,-.24],  [-.6,1.36,.2],  FF, FB],
   tail:   [[-.24,.4,-.12], [-.12,.74,.08],  [.02,1.0,.1],    [.56,1.12,.2],   [-.84,.12,.06],  FF, FB],
   superman: [[-.34,.62,0], [.1,.56,0],      [.36,.7,0],      [.42,.1,-.24],   [.38,.1,.24],    [-1.16,.88,-.12],[-1.16,.78,.12]],
+  nose:   [[.93,.76,-.06],  [.86,1.16,0],    [.92,1.46,.04],  [1.3,1.0,.24],   [.5,1.16,-.3], [1.12,.1,-.05],  [.93,.1,.05]],
   land:   [[-.18,.34,-.2],  [.08,.68,.1],    [.25,.92,.18],   [.58,.76,.22],   [-.46,.86,-.04], FF,              FB],
 };
 const mix = (a, b, t) => a.map((p, i) => p.map((v, k) => v + (b[i][k] - v) * t));
@@ -69,6 +70,7 @@ export class Pose {
     let q = mix(P.stand, P.crouch, Math.min(1, c * .9 + .42 + .1 * sin(time * 1.3))); if (s.pump > .16) q = mix(q, P.crouch, .8); else if (s.pump > 0) q = mix(q, P.pump, .9);
     if (a > .08) q = mix(q, L > 0 ? P.carveF : P.carveB, a * .92);
     if (s.stall) { for (const [i, k] of [[0, .16], [1, .15], [2, .11]]) q[i][0] -= k; q[3][1] += .08; q[4][1] -= .2; w.pitch = .1; }
+    if (s.nose > .02) { const n = smooth(0, 1, s.nose), step = n * (1 - n) * 4, wob = (s.wobble || 0) * sin(time * 9) * .1; q = mix(q, P.nose, n); q[5][1] += .1 * step; q[3][1] += wob; q[4][1] -= wob; q[1][0] -= .05 * (s.wobble || 0); w.turn = lerp(w.turn, 1.1, n); w.pitch -= .05 * n; } // cross-step up, ten over
     // never quite still: weight rolls between the feet, hips and shoulders answer each other, hands float
     const v = Math.min(1, s.speed / 9), loose = 1 - .6 * a, sway = sin(time * 1.7) * .028 * loose, bob = sin(time * 2.6 + .6) * .014 * loose, chat = sin(time * 19) * .007 * v;
     q[0][0] += sway; q[1][0] += sway * .5; q[0][2] += sin(time * 1.1) * .018 * loose; q[1][2] -= sin(time * 1.1) * .014 * loose; q[0][1] += bob + chat; q[1][1] += bob * .8 + chat * .5; q[2][1] += bob * .5;

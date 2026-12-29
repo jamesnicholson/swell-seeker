@@ -30,7 +30,8 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 
 ## How it fits together
 - `src/config.js` every tunable; the dev panel is generated from it
-- `WAVES` in `src/config.js` the kinds of wave picked in the DEV menu, each a set of values over the defaults
+- `WAVES` in `src/config.js` the kinds of wave: sections, feel, board, framing, look and goal. `SECTIONS` is what a stretch of wave can be
+- `src/surfer/goal.js` what each wave asks for, three stars. `src/render/looks.js` places and the clock: 24 h of sky, sun, moon and light
 - `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
 - `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries

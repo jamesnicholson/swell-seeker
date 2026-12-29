@@ -39,12 +39,13 @@ const W = []; for (let k = 0; k < SUB; k++) { const t = k / SUB, t2 = t * t, t3 
 
 export class Profile {
   constructor() { this.a = new Float64Array(CTRL * 2); this.b = new Float64Array(CTRL * 2); }
-  configure(p) {
+  configure(p, dredge = 0) { // dredge: how far the trough is sucked out below sea level
     const D = this.D = p.barrelTime, s = p.steepness, c = p.curvature, bs = p.barrelSize;
     const shape = (f, stage) => f.map(([z, y], i) => {
       if (stage < 2 && i > 0 && i < 9) z = z / (stage === 0 ? s : Math.sqrt(s));
       if (i >= 4 && i <= 8 && stage < 6) z -= (c - 1) * .13 * Math.sin((i - 3) / 6 * Math.PI) * (stage < 1 ? .4 : 1);
       if (stage >= 3 && stage < 5) { if (i >= 9 && i <= 16) z *= bs; else if (i >= 5 && i < 9) z -= (bs - 1) * .3; }
+      if (dredge && stage > 0 && stage < 5 && i > 0 && i < 6) y -= dredge * Math.sin(i / 6 * Math.PI) * (stage < 2 ? .6 : 1);
       return [z, y];
     });
     this.closeAge = .8 + D;

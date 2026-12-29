@@ -1,6 +1,6 @@
 // Rasterises the skeleton and board straight to pixels at game resolution. Four tones per material (the last is the low sun
 // catching an edge), outlines tinted by what they surround, and a real waterline: whatever is under the surface is seen through it.
-const N = 160, C = N / 2;
+const N = 208, C = N / 2;
 const hex = h => (255 << 24 | parseInt(h.slice(4), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0;
 //        shadow    body      light     sun edge  outline
 const MAT = {
@@ -15,11 +15,15 @@ const MAT = {
   teal:   ['1f7280', '35a3a0', '72d0bb', 'c2f3d8', '12384c'],
   pad:    ['2a3148', '3f4a66', '5a6886', '8f9db0', '161b30'],
   under:  ['5f93a4', '94c6cc', 'cdebe4', 'f4fff4', '22425c'],
+  navy:   ['14204a', '23387a', '3b5ba8', '86a6dc', '0a1230'],
+  gold:   ['b87a24', 'f0b23c', 'ffd468', 'fff0b0', '55301c'],
+  pink:   ['a83a72', 'ee6a9c', 'ff9cbc', 'ffd2dc', '4c1838'],
   leash:  ['20304a', '35486a', '4f6688', '7f98ac', '10203c'],
   stripe: ['c08a5a', 'f0d6a4', 'fff1cc', 'fffbe8', '5a3a34'],
   eye:    ['2a1426', '2a1426', '2a1426', '2a1426', '43202a'],
 };
 const LINES = [0], SHADE = [0]; { let i = 1; for (const k in MAT) { const m = MAT[k].map(hex); LINES[i] = m[4]; SHADE[i] = m[0]; m.id = i++; MAT[k] = m; } }
+export function tintSea(w) { for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) SEA[i][k] = w[(3 - i) * 3 + k]; } // what is under the surface takes the colour of today's water
 const FLESH = new Set(['skin', 'vest', 'sleeve', 'short', 'stripe', 'hair'].map(m => MAT[m].id));
 const SEA = [[14, 74, 116], [7, 50, 94], [5, 34, 74]], GLOW = hex('d8f6e6'), GLOW2 = hex('74cfc6'), FOAM = hex('ffffff');
 const toSea = (c, d, k) => { const s = SEA[Math.min(2, d * 5 | 0)], f = (sh, v) => Math.round((c >> sh & 255) * (sh ? 1 : .72) * (1 - k) + (v + (sh ? 26 : 0)) * k) << sh; // red dies first under water
@@ -35,11 +39,11 @@ export class SpriteRaster {
   }
   tri(a, b, c, mat, tone) { const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) + C)), x1 = Math.min(N - 1, Math.ceil(Math.max(a[0], b[0], c[0]) + C)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]) + C)), y1 = Math.min(N - 1, Math.ceil(Math.max(a[1], b[1], c[1]) + C)), D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(D) < 1e-6) return;
     const M = MAT[mat]; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x + .5 - C, py = y + .5 - C, u = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / D, v = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / D, w = 1 - u - v; if (u < -.02 || v < -.02 || w < -.02) continue; const z = u * a[2] + v * b[2] + w * c[2], i = y * N + x; if (z >= this.zb[i]) { this.zb[i] = z; this.buf[i] = M[tone]; this.id[i] = M.id; } } }
-  board(f, topFacing) { // f(x,y,z) board metres -> pixels
-    const n = 18, W = t => .285 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t + .06), t > 0 ? 2.1 : 3.4)), .58), Y = t => (t > 0 ? .13 : .06) * Math.pow(Math.abs(t), 3), S = [-1, -.62, -.12, .12, .62, 1];
-    const paint = (i, k) => !topFacing ? (k === 2 ? 'teal' : 'under') : i < 4 && i > 0 && k > 0 && k < 4 ? 'pad' : i === 12 || i === 13 ? 'coral' : i === 14 ? 'trim' : i > 14 ? 'teal' : k === 2 ? 'trim' : k === 0 || k === 4 ? 'deck' : 'deck';
+  board(f0, topFacing, B = {}) { const l = B.l || 1, wide = B.w || 1, A = B.a || 'teal', band = B.b || 'coral', f = (x, y, z) => f0(x * l, y, z * wide); // // f(x,y,z) board metres -> pixels
+    const n = 18, W = t => .285 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t + .06), t > 0 ? (B.round ? 4 : 2.1) : 3.4)), .58), Y = t => (t > 0 ? .13 : .06) * Math.pow(Math.abs(t), 3), S = [-1, -.62, -.12, .12, .62, 1];
+    const paint = (i, k) => !topFacing ? (k === 2 ? A : 'under') : i < 4 && i > 0 && k > 0 && k < 4 ? 'pad' : i === 12 || i === 13 ? band : i === 14 ? 'trim' : i > 14 ? A : k === 2 ? 'trim' : k === 0 || k === 4 ? 'deck' : 'deck';
     for (let i = 0; i < n; i++) { const t0 = i / n * 1.94 - 1, t1 = (i + 1) / n * 1.94 - 1; for (let k = 0; k < 5; k++) { const a = f(t0 * 1.02, Y(t0), W(t0) * S[k]), b = f(t1 * 1.02, Y(t1), W(t1) * S[k]), c = f(t1 * 1.02, Y(t1), W(t1) * S[k + 1]), d = f(t0 * 1.02, Y(t0), W(t0) * S[k + 1]), m = paint(i, k), tone = k === 2 && m === 'trim' && i < 14 ? 0 : k > 3 ? 2 : 1; this.tri(a, b, c, m, tone); this.tri(a, c, d, m, tone); }
-      for (const s of [-1, 1]) this.capsule(f(t0 * 1.02, Y(t0) - .02, W(t0) * s), f(t1 * 1.02, Y(t1) - .02, W(t1) * s), .8, .8, i > 14 && topFacing ? 'teal' : 'deck'); }
+      for (const s of [-1, 1]) this.capsule(f(t0 * 1.02, Y(t0) - .02, W(t0) * s), f(t1 * 1.02, Y(t1) - .02, W(t1) * s), .8, .8, i > 14 && topFacing ? A : 'deck'); }
     for (const z of [-.13, .13]) this.tri(f(-.86, 0, z), f(-.66, 0, z), f(-.88, -.16, z), 'pad', 1); // fins
   }
   body(j, f, k) { // k = pixels per metre
@@ -67,7 +71,7 @@ export class SpriteRaster {
   leash(a, b, f) { let p = f(...a); for (let i = 1; i <= 7; i++) { const t = i / 7, q = f(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * 3.14) * .05, a[2] + (b[2] - a[2]) * t + Math.sin(t * 3.14) * .16); this.capsule(p, q, .7, .7, 'leash'); p = q; } }
   // Planing: the face hides whatever part of the board is pressed into it, and white water piles along the line where it goes in.
   plane({ h, t, bite, speed }) {
-    const O = this.out, I = this.id, Z = this.zb, D = this.hd || (this.hd = new Float32Array(N * N)), G = MAT.board || (MAT.board = new Set(['deck', 'coral', 'teal', 'pad', 'under', 'trim'].map(m => MAT[m].id))); D.fill(9);
+    const O = this.out, I = this.id, Z = this.zb, D = this.hd || (this.hd = new Float32Array(N * N)), G = MAT.board || (MAT.board = new Set(['deck', 'coral', 'teal', 'pad', 'under', 'trim', 'navy', 'gold', 'pink'].map(m => MAT[m].id))); D.fill(9);
     for (let y = 1; y < N - 1; y++) for (let x = 2; x < N - 2; x++) { const i = y * N + x; if (!O[i]) continue; const own = I[i] || I[i - N] || I[i - 1] || I[i + 1] || I[i + N]; if (!G.has(own)) continue; D[i] = h(x + .5 - C, y + .5 - C, Z[i]) + .012 * Math.sin(x * .7 + t * 9) + .01 * Math.sin(x * .31 - t * 13); }
     const lip = .02 + .035 * Math.min(1, speed / 9) + .03 * bite;
     for (let y = 1; y < N - 1; y++) for (let x = 2; x < N - 2; x++) { const i = y * N + x, d = D[i]; if (d < -.045) { O[i] = 0; D[i] = -9; } }
