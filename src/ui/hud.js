@@ -1,10 +1,11 @@
-import { text } from './font.js'; import { S } from '../surfer/surfer.js'; import { ROWS, R_BASE, R_TOP, R_TIP } from '../wave/profile.js';
+import { text } from './font.js'; import { S } from '../surfer/surfer.js'; import { WAVES } from '../config.js'; import { ROWS, R_BASE, R_TOP, R_TIP } from '../wave/profile.js';
 const INK = '#04102a', CREAM = '#fff6dc', GOLD = '#ffd27a', TEAL = '#74dfd6', CORAL = '#ff8058';
 export class Hud {
   constructor(canvas) { this.c = canvas.getContext('2d'); this.canvas = canvas; this.pops = []; this.shown = 0; this.msg = null; }
   event(e) { const say = (t, col, life = 1.6, big = 2) => this.msg = { t, col, life, big, age: 0 };
     if (e.type === 'trick') { this.pops.unshift({ t: e.name, p: '+' + e.pts, age: 0 }); this.pops.length = Math.min(4, this.pops.length); }
     if (e.type === 'wipe') say(e.cause, CORAL, 2.2); if (e.type === 'closeout') say('CLOSEOUT! GO UP AND OVER', GOLD, 3.2, 1); if (e.type === 'exit') say(e.clean ? 'KICKED OUT CLEAN' : 'OFF THE SHOULDER', TEAL, 1.6, 1); if (e.type === 'catch') this.msg = null; if (e.type === 'miss') say(e.why, CORAL, 2.4, 1); if (e.type === 'pop') say(...{ perfect: ['PERFECT!', GOLD, 1.2], good: ['GOOD DROP', TEAL, 1, 1], early: ['TOO EARLY', CORAL, 1, 1], late: ['LATE DROP', CORAL, 1, 1], slow: ['SLOW TO YOUR FEET', CORAL, 1.2, 1] }[e.q]); if (e.type === 'barrelOut') say(e.t.toFixed(1) + 'S BARREL!', GOLD, 1.8); }
+  kind() { this.named = 0; } // announce the kind of wave on its way
   btn(b, label, on) { const c = this.c; c.fillStyle = on ? 'rgba(255,210,122,.55)' : 'rgba(4,16,42,.38)'; for (let y = -b.r; y <= b.r; y++) { const w = Math.round(Math.sqrt(b.r * b.r - y * y)); c.fillRect(b.x - w, b.y + y, w * 2, 1); } c.fillStyle = on ? CREAM : 'rgba(255,246,220,.55)'; for (let a = 0; a < 120; a++) c.fillRect(Math.round(b.x + Math.cos(a / 19.1) * b.r), Math.round(b.y + Math.sin(a / 19.1) * b.r), 1, 1); text(c, label, b.x, b.y - 3, CREAM, 1, .5); }
   draw(app, dt) {
     const { game, r, input } = app, c = this.c, s = game.surfer, w = game.wave, W = r.w, H = r.h; if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; } c.clearRect(0, 0, W, H); this.menu = []; const tall = H > W, my = tall ? 100 : 42; const wet0 = s.mode === 'water';
@@ -12,6 +13,7 @@ export class Hud {
     if (s.combo.mult) { text(c, s.combo.pts + ' X' + (1 + (s.combo.mult - 1) * .25).toFixed(2), 10, 28, GOLD); c.fillStyle = INK; c.fillRect(9, 38, 62, 4); c.fillStyle = GOLD; c.fillRect(10, 39, Math.round(60 * Math.min(1, s.combo.timer / 3.2)), 2); }
     this.pops = this.pops.filter(p => (p.age += dt) < 2.2); this.pops.forEach((p, i) => { const x = 10 - Math.max(0, .15 - p.age) * 200; const tw = text(c, p.t, x, 48 + i * 11, i ? TEAL : CREAM); text(c, p.p, x + tw + 6, 48 + i * 11, GOLD); });
     if (this.msg && (this.msg.age += dt) < this.msg.life) { const m = this.msg, big = m.t.length * 12 > W - 40 ? 1 : m.big; text(c, m.t, W / 2, my - Math.round(Math.max(0, .12 - m.age) * 80), m.col, big, .5); }
+    if (this.named < 3.5 && s.mode === 'water' && WAVES[app.cfg.now]) { this.named += dt; if (!(this.msg && this.msg.age < this.msg.life)) { text(c, 'NEXT WAVE', W / 2, my - 2, TEAL, 1, .5); text(c, WAVES[app.cfg.now].name.toUpperCase(), W / 2, my + 10, GOLD, 2, .5); } }
     if (s.covered && s.tubeTime > .2) text(c, s.tubeTime.toFixed(1), W / 2, tall ? 74 : 62, CREAM, 3, .5);
     if (s.riding || s.state === S.POPUP) { const v = Math.min(1, s.speed / 13); c.fillStyle = INK; c.fillRect(W / 2 - 41, H - 13, 82, 6); c.fillStyle = s.speed > 9 ? GOLD : s.speed < 4 ? CORAL : TEAL; c.fillRect(W / 2 - 40, H - 12, Math.round(80 * v), 4); if (s.balance < .7) text(c, 'BALANCE!', W / 2, H - 24, CORAL, 1, .5); }
     if (s.mode === 'water') this.lineup(game, r, s, w, W, H);

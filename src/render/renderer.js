@@ -61,7 +61,7 @@ export class Renderer {
   // Upright: higher, and behind the breaking lip. When the next wave peels the other way the sun drifts across with the camera.
   sun() { const k = this.tall, az = (this.sunSide ?? 1) * (.06 + .46 * k) * -this.dir, el = .154 + .15 * k, c = Math.cos(el); return [Math.sin(az) * c, Math.sin(el), -Math.cos(az) * c]; }
   use(P, g) { const gl = this.gl, u = P.u; gl.useProgram(P.p); const f = (k, v) => u[k] && gl.uniform1f(u[k], v);
-    f('uT', g.time); f('uOX', this.ox || 0); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uTall', this.tall); f('uFoam', g.foam ?? 1); if (u.uSun) gl.uniform3f(u.uSun, ...this.sun()); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0);
+    f('uT', g.time); f('uOX', this.ox || 0); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uTall', this.tall); f('uFoam', g.foam ?? 1); if (u.uSun) gl.uniform3f(u.uSun, ...this.sun()); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0); f('uChop', g.wave.cfg.wave.chop);
     if (u.uSurf) gl.uniform4f(u.uSurf, ...(g.surf || [0, 0, 0, 0])); if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
   draw(g) {
     const gl = this.gl, P = this.P; gl.viewport(0, 0, this.w, this.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.noise);

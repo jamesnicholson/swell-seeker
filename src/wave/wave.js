@@ -1,7 +1,7 @@
 // A single breaking wave with a life: swell -> stands up -> peels -> closes out -> dissipates.
 // Frame: x along the crest (+x is the way it peels), y up, z toward shore, measured from the crest.
 // The renderer and the surfer both read this object, so what you see is what you ride.
-import { clamp, lerp, smooth, noise1 } from '../config.js';
+import { clamp, lerp, smooth, noise1, nextWave } from '../config.js';
 import { Profile, ROWS, R_BASE, R_TOP, R_TIP } from './profile.js';
 const DX = .5, PRE = 70;
 export const COLS = 230, CDX = .34, STRIDE = 10;
@@ -14,7 +14,7 @@ export class Wave {
     this.spawn(0, 0);
   }
   spawn(nearX, breakZ, lead = 60) {
-    const p = this.cfg.wave, d = p.direction;
+    nextWave(this.cfg, this.rand); const p = this.cfg.wave, d = p.direction;
     this.dir = d ? d : (this.count % 2 ? -1 : 1); this.count++;
     this.seed = this.rand() * 1000; this.t = 0; this.breakZ = breakZ;
     this.peak = nearX + (this.count === 1 ? -4 : lerp(-9, 6, this.rand()));
@@ -31,16 +31,17 @@ export class Wave {
     this.endT = this.startT + this.tb[n - 1];
   }
   peelAt(x) { const p = this.cfg.wave, v = (1 - p.consistency) * .45;
-    return p.peelSpeed * (1 + v * noise1(x * .06 + this.seed)) * lerp(1, 7, smooth(this.end - 6, this.end + 6, x)); }
+    const run = p.sections ? 1 + 1.5 * p.sections * smooth(.3, .6, noise1(x * .075 + this.seed + 200)) * smooth(this.peak + 16, this.peak + 28, x) : 1; // fast sections: race them or go over the top
+    return p.peelSpeed * run * (1 + v * noise1(x * .06 + this.seed)) * lerp(1, 7, smooth(this.end - 6, this.end + 6, x)); }
   hollowAt(x) { const p = this.cfg.wave; // sections: some throw, some crumble
-    return smooth(-.35, .1, noise1(x * .045 + this.seed + 50) * (1.1 - p.consistency * .6) + (p.intensity - .55) * 1.6 + (x < this.peak + 14 ? .1 : 0)); }
+    return p.barrels && smooth(-.35, .1, 1.4 * (p.barrels - 1) + noise1(x * .045 + this.seed + 50) * (1.1 - p.consistency * .6) + (p.intensity - .55) * 1.6 + (x < this.peak + 14 ? .1 : 0)); }
   get z() { return this.breakZ + (this.t - this.startT) * this.speed; }
   ageAt(x) { const f = clamp((x - this.peak + PRE) / DX, 0, this.tb.length - 1.001), i = f | 0;
     return this.t - this.startT - lerp(this.tb[i], this.tb[i + 1], f - i); }
   heightAt(x) { const p = this.cfg.wave;
     const grow = lerp(.4, 1, smooth(-7, -.8, this.t - this.startT)) * smooth(0, 2.5, this.t), die = 1 - .85 * smooth(3, 9, this.t - this.endT);
     const env = smooth(this.peak - 85, this.peak - 25, x) * (1 - .8 * smooth(this.end + 30, this.end + 85, x));
-    return Math.max(.05, p.height * this.size * grow * die * env * (1 + .1 * noise1(x * .05 + this.seed + 9) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
+    return Math.max(.05, p.height * this.size * grow * die * env * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
   get dead() { return this.t > this.endT + 7; }
   update(dt) { this.t += dt; }
 
@@ -52,7 +53,7 @@ export class Wave {
     for (let i = R_BASE - 1; i >= 0; i--) c.S[i] = c.S[i + 1] - Math.hypot(c.Z[i] - c.Z[i + 1], c.Y[i] - c.Y[i + 1]);
     c.L = c.S[R_TOP]; return c;
   }
-  ripple(x, s) { return .035 * Math.sin(x * .9 + s * 1.7 - this.t * 2.2) + .03 * Math.sin(x * -.55 + (s - this.z) * .8); } // chop on the face, s = flow distance
+  ripple(x, s) { const c = this.cfg.wave.chop; return (c ? c * (.085 * Math.sin(x * 1.5 + s * .8 - this.t * 2.7) + .07 * Math.sin(x * -.9 + s * 1.25 + this.t * 2.1) + .045 * Math.sin(x * 2.7 - s * .5 - this.t * 3.6)) : 0) + .035 * Math.sin(x * .9 + s * 1.7 - this.t * 2.2) + .03 * Math.sin(x * -.55 + (s - this.z) * .8); } // chop on the face, s = flow distance
   breathe(x, age) { return age > .3 && age < this.prof.closeAge ? .035 * Math.sin(this.t * 2.3 + x * .5) * smooth(.3, .9, age) : 0; }
   pointOn(c, s, out = {}) { // point, slope and shoreward normal at arc length s
     let i = 0; while (i < ROWS - 2 && c.S[i + 1] < s) i++;
@@ -99,6 +100,10 @@ export class Wave {
       while (b - a > 1) { const m = a + b >> 1; if (V[o + m * STRIDE] <= s) a = m; else b = m; }
       const p = o + a * STRIDE, q = o + b * STRIDE, f = (s - V[p]) / (V[q] - V[p] || 1); out.y += k * lerp(V[p - 5], V[q - 5], f); out.z += k * lerp(V[p - 4], V[q - 4], f); }
     return true;
+  }
+  bump(x, z) { // how far chop lifts the drawn surface at x,z off the smooth one, for things floating on it
+    if (!this.cfg.wave.chop || this.x0 === undefined) return 0; const o = clamp(Math.round((x - this.x0) / CDX), 0, COLS - 1) * ROWS * STRIDE, V = this.verts; let y = -9, b = 0;
+    for (let i = 0; i < ROWS - 1; i++) { const p = o + i * STRIDE, q = p + STRIDE, d = V[q + 2] - V[p + 2]; if ((V[p + 2] - z) * (V[q + 2] - z) > 0 || !d) continue; const f = (z - V[p + 2]) / d, h = lerp(V[p + 1], V[q + 1], f); if (h > y) { y = h; b = lerp(this.ripple(x, V[p + 6]), this.ripple(x, V[q + 6]), f); } } return b;
   }
   meshPoint(x, row, out) { // cheap lookup into the last built mesh, for foam stuck to the surface
     const c = clamp(Math.round((x - this.x0) / CDX), 0, COLS - 1), r = clamp(row, 0, ROWS - 1.01), i = r | 0, f = r - i, q = (c * ROWS + i) * STRIDE, V = this.verts;

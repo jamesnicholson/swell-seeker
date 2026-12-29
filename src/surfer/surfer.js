@@ -102,6 +102,7 @@ export class Surfer {
     const up = Math.sin(this.heading), along = Math.cos(this.heading), sinS = Math.sin(this.slope), power = smooth(-4.6, -1, c.age) * (c.age > .6 && !hollow ? .6 : 1);
     // speed: wave power on the steep part, gravity up and down the face, drag, scrub from hard turns
     let acc = (1.7 + 5.6 * sinS * power) * K.speed - G * .42 * K.gravity * sinS * up - .078 * this.speed * this.speed / K.speed;
+    const chop = w.cfg.wave.chop; if (chop) { acc -= chop * (.5 + 1.6 * Math.max(0, Math.sin(this.x * 1.5 - w.t * 2.7))); this.balance -= chop * .1 * Math.min(1, this.speed / 9) * dt; } // bumps knock the speed off
     acc -= Math.abs(this.omega) * this.speed * .045; if (along < 0) acc -= 1.2;
     if (this.f < .3 && this.omega > 1 && this.speed > 5) acc += 5 * K.speed;                          // driving off the bottom
     this.stall = inp.b; if (inp.b) acc -= (2.2 + this.speed * .55) * (inp.y > .35 && !this.covered ? .35 : 1); // stall and climb: enough left to get over the back

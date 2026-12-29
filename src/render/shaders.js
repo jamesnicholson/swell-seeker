@@ -1,6 +1,6 @@
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D uNoise; uniform float uT, uScroll, uTube, uH, uClose; uniform vec3 uCam; uniform float uDir; uniform vec4 uSurf; uniform vec3 uSun; uniform float uTall, uOX;
+uniform sampler2D uNoise; uniform float uT, uScroll, uTube, uH, uClose; uniform vec3 uCam; uniform float uDir; uniform vec4 uSurf; uniform vec3 uSun; uniform float uTall, uOX, uChop;
 #define SUN uSun
 #define SUNAZ atan(uSun.x,-uSun.z)
 float bayer(vec2 p){ ivec2 i=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i.y*4+i.x])+.5)/16.-.5; }
@@ -27,6 +27,7 @@ vec3 seaCol(vec3 p,float dist,vec2 fc){
   // the board sits in the water: soft shade beneath, rings spreading away
   vec2 q=(p.xz-uSurf.xy)*vec2(.8,1.); float d=length(q), r=fract(d*.85-uT*.42), fade=uSurf.z*(1.-smoothstep(.7,3.6,d));
   v-=.075*uSurf.w*(1.-smoothstep(.3,1.1,length((p.xz-uSurf.xy)*vec2(.55,1.4))));
+  v+=uChop*(slope*1.1*near+(w2-.5)*.12); // wind-torn water
   v+=fade*(smoothstep(.0,.10,r)*(1.-smoothstep(.16,.34,r))*.14-.05*smoothstep(.5,.8,r));
   vec3 c=water(v,fc);
   // sky in the water: peach towards the horizon and on tilted facets
@@ -35,6 +36,7 @@ vec3 seaCol(vec3 p,float dist,vec2 fc){
   float g=texture(uNoise,vec2(wx*.055+uT*.013,z*.32-uT*.02)).r, g2=texture(uNoise,vec2(wx*.13-uT*.02,z*.5+uT*.03)).g;
   if(g>.83&&near>.05) c=W[7]/255.;
   if(g>.885&&near>.05) c=W[9]/255.;
+  if(uChop>.05){ float cap=texture(uNoise,vec2(wx*.060+uT*.016,z*.26+uT*.05)).r*.72+texture(uNoise,vec2(wx*.42,z*1.1+uT*.09)).r*.28, t=.80-.07*uChop+.07*(1.-smoothstep(5.,16.,dist)); c=mix(c,vec3(58,104,122)/255.,.22*uChop); if(cap>t&&dist<190.) c=cap>t+.045?F[5]/255.:F[2]/255.; }
   if(path>.02){ float core=smoothstep(.975,1.,toSun), k=g*.50+g2*.50+core*.17+path*.05-.05*far; vec3 g0=mix(vec3(150,110,140),vec3(240,150,124),core)/255.;
     if(dist>130.){ float b=bayer(fc)*.5; if(core+b*.6+(w1-.5)*.8>.55) c=mix(c,vec3(255,196,150)/255.,.55); }
     else { if(k>.79) c=g0; if(k>.84) c=vec3(255,200,148)/255.; if(k>.90) c=vec3(255,246,214)/255.; } }
@@ -56,7 +58,7 @@ void main(){
   float hh=clamp(h,0.,1.05), v=.13+.36*smoothstep(-.02,.95,hh)+.10*lam;
   v+=(st-.5)*.34*mix(.6,1.,hh)+(st2-.5)*.13+(chop-.5)*.10;
   float thin=smoothstep(.52,1.,hh)*exp(-pow((age+.25)/1.5,2.))*(1.-outer); v+=thin*.27;            // sun through the lip
-  v+=pow(1.-ndv,3.)*.16;
+  v+=pow(1.-ndv,3.)*.16; v+=uChop*((chop-.5)*.34+(st2-.5)*.16-.04);
   // upright view faces the sun: light pours through the top of the wave, in shafts that follow the ribs
   float back=uTall*pow(max(dot(-Vw,normalize(SUN*vec3(1.,.55,1.))),0.),5.)*(1.-outer)*smoothstep(.34,.95,hh)*smoothstep(-5.,-.6,age); v+=back*(.10+.34*smoothstep(.42,.72,st));
   // --- barrel interior
@@ -82,6 +84,7 @@ void main(){
   float white=smoothstep(close-.75,close+.15,age)*smoothstep(1.6,3.,row)*(1.-smoothstep(18.2,20.4,row));
   fa+=white*1.1*exp(-max(age-close-2.5,0.)*.26)*uWhite;
   fa+=smoothstep(.6,2.5,age)*smoothstep(17.,18.,row)*.62*exp(-max(age-close,0.)*.16)*uWhite;          // foam trailing out the back
+  fa+=uChop*.17*smoothstep(4.,7.,row)*(1.-outer)*(.5+chop); // wind foam streaked down the face
   fa*=uFoam; float thr=1.-fa;
   float pat=max(web,cloud*.95*step(.45,fa));
   float curtain=outer*step(row,16.6)*smoothstep(.1,.5,age)*(1.-white);

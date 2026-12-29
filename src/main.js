@@ -1,10 +1,10 @@
-import { defaults, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js';
+import { defaults, WAVES, setWave, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js';
 import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Track } from './render/track.js'; import { Actor } from './render/actor.js';
 import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js';
 const $ = id => document.getElementById(id), KEY = 'swellseeker.tuning.v1';
 class App {
   constructor() {
-    this.cfg = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const g in o) for (const k in o[g]) if (k in this.cfg[g] && Number.isFinite(o[g][k])) this.cfg[g][k] = o[g][k]; } catch {}
+    this.cfg = defaults(); try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o.wave) this.cfg.kind = o.kind in WAVES ? o.kind : 'custom'; this.cfg.now = this.cfg.kind; for (const g of ['wave', 'surfer']) for (const k in o[g]) if (k in this.cfg[g] && Number.isFinite(o[g][k])) this.cfg[g][k] = o[g][k]; if (o.kind in WAVES) setWave(this.cfg, o.kind); } catch {}
     this.r = new Renderer($('gl')); this.game = new Game(this.cfg); this.fx = new Particles(); this.actor = new Actor(); this.track = new Track(); this.audio = new Audio(); this.input = new Input($('hud'), this.r); this.hud = new Hud($('hud')); this.slow = 1; this.paused = false; this.acc = 0; this.shake = 0; this.flash = 0; this.cam = null; this.v = { wave: this.game.wave, sprites: [] };
     this.panel = new DevPanel($('dev'), this); this.input.mode = () => this.game.surfer.mode; this.input.onTap = p => { this.audio.start(); return this.hud.tap(p); };
     this.input.onKey = k => { this.audio.start(); if (k === 'KeyP') this.paused = !this.paused; if (k === 'KeyR') this.game.restart(); if (k === 'KeyN') this.game.restart(); if (k === 'KeyM') this.muted = !this.muted; if (k === 'KeyB') this.debug = !this.debug; if (k === 'KeyT') this.slow = this.slow < 1 ? 1 : .25; if (k === 'Backquote' || k === 'Tab') this.panel.toggle(); };
@@ -73,6 +73,7 @@ class App {
     this.orient(); this.settle = Math.min(9, (this.settle ?? 9) + real); const g = this.game, dt = this.paused ? (this.stepOnce ? 1 / 60 : 0) : Math.min(.05, real) * this.slow * smooth(.5, 1.5, this.settle); this.stepOnce = false; inp = inp || this.input.read(g.wave.dir); if (this.held) { inp.aP ||= this.held.aP; inp.bP ||= this.held.bP; this.held = null; }
     this.acc += dt; let n = 0; while (this.acc >= STEP) { g.step(inp); inp.aP = inp.bP = false; this.acc -= STEP; n++; } if (!n && (inp.aP || inp.bP)) this.held = inp;
     g.fps = damp(g.fps || 60, 1 / Math.max(.001, real), 2, real);
+    if (this.waves !== g.wave.count) { if (this.waves !== undefined && this.cfg.kind === 'mixed') this.hud.kind(); this.waves = g.wave.count; }
     this.carry(g, dt); g.wave.build(g.surfer.x); if (dt) this.effects(dt); this.camera(dt || 1e-6); const v = this.v; v.time = g.time; { const s = g.surfer; v.foam = s.mode === 'water' || s.mode === 'recover' ? smooth(-23, -11, s.z) : 1; } v.tube = g.surfer.tube; v.flash = this.flash; { const s = g.surfer, wet = s.mode === 'water' || s.mode === 'recover'; this.rip = damp(this.rip || 0, wet ? (s.state === S.FLOAT ? 1 : .7) : 0, 3, real); v.surf = [s.x, s.z, this.rip, wet ? 1 : 0]; } v.sprites = this.actor.update(g.surfer, this.r, g.wave, dt, g.time); this.track.update(dt, this.actor.con, g.wave); v.track = this.track; v.partData = this.fx.data; v.partCount = this.fx.count; this.r.draw(v); this.hud.draw(this, real); this.audio.update(g.surfer, g.wave, this.muted || this.paused);
   }
   run() { const f = t => { const d = this.last ? (t - this.last) / 1000 : 1 / 60; this.last = t; requestAnimationFrame(f); if (!this.manual) this.tick(d); }; requestAnimationFrame(f); }

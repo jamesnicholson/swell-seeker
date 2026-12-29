@@ -86,3 +86,15 @@ test('paddling hands go forward through the air and back through the water', asy
   for (let i = 0; i < 600; i++) { s.t += 1 / 120; s.stroke += 9 / 120; p.update(s, 1 / 120, i / 120); const h = [...p.out.handF]; if (i > 200) { const d = h[0] - last[0]; if (h[1] > .14) air += d; if (h[1] < .02) wet += d; } last = h; }
   assert.ok(air > .5, `through the air ${air}`); assert.ok(wet < -.5, `through the water ${wet}`);
 });
+
+// ---- kinds of wave ------------------------------------------------------------------------
+const { WAVES, setWave } = await import('../src/config.js'), kinds = Object.keys(WAVES);
+const rideKind = (kind, secs, seed = 34) => { let g; const l = play(seed, secs, (s, i) => { if (s.state === S.CATCH) i.a = s.popOff > -.02; else if (s.warned) i.y = 1; else carve(s, i); }, c => setWave(c, kind)); return l; };
+for (const k of kinds) test('kind of wave: ' + k + ' can be caught and ridden', () => { const l = rideKind(k, 90); report(k, l); assert.ok(l.stats.waves >= 1 && Math.max(...l.rides) > 2); });
+test('kinds of wave are what they say', () => {
+  const make = (k, seed = 5) => { const c = defaults(); setWave(c, k); return new Game(c, rng(seed)).wave; }, len = w => w.end - w.peak;
+  for (let s = 1; s < 30; s++) { const w = make('mellow', s); for (let x = w.peak - 40; x < w.end + 60; x += 2) assert.equal(w.hollowAt(x), 0, 'no barrels means none'); }
+  assert.ok(make('big').cfg.wave.height > 2.5 * make('small').cfg.wave.height); assert.ok(len(make('point')) > 3 * len(make('closeout')));
+  const c = defaults(); setWave(c, 'onshore'); setWave(c, 'classic'); assert.deepEqual(c, defaults(), 'going back to classic leaves nothing behind');
+  const m = defaults(); setWave(m, 'mixed'); const g = new Game(m, rng(8)), seen = [m.now]; for (let i = 0; i < 40; i++) { g.newWave(); assert.notEqual(m.now, seen.at(-1)); seen.push(m.now); } assert.equal(new Set(seen).size, kinds.length - 1, 'a mixed set gets round to every kind');
+});

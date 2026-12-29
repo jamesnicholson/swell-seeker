@@ -14,6 +14,9 @@ export const SCHEMA = {
     consistency: [0.6, 0, 1, 0.05, 'Consistency'],
     whitewater:  [1, 0, 2, 0.05, 'Whitewater'],
     length:      [170, 40, 400, 10, 'Ride length (m)'],
+    barrels:     [1, 0, 1, 0.05, 'Barrels (0 = never)'],
+    sections:    [0, 0, 1, 0.05, 'Fast sections'],
+    chop:        [0, 0, 1, 0.05, 'Onshore mess'],
   },
   surfer: {
     speed:     [1, 0.6, 1.6, 0.05, 'Surfer speed'],
@@ -24,9 +27,26 @@ export const SCHEMA = {
     forgiving: [0.5, 0, 1, 0.05, 'Forgiveness'],
   },
 };
+// Kinds of wave. Each is a set of wave values laid over the defaults; the sliders then fine-tune from there.
+export const WAVES = {
+  classic:  { name: 'Classic',        note: 'The all-rounder: turns, barrels and airs.' },
+  big:      { name: 'Big waves',      note: 'Tall, fast and heavy. Get down the face early.', height: 6.8, speed: 9.5, peelSpeed: 6.8, period: 7, barrelTime: 2.2, barrels: .6, length: 220 },
+  small:    { name: 'Small waves',    note: 'Waist high and forgiving. Pump to keep your speed.', height: 2.3, speed: 5.5, peelSpeed: 4.6, period: 3, steepness: 1.1, barrels: .25, length: 130, whitewater: .8 },
+  onshore:  { name: 'Messy onshore',  note: 'Wind on it: bumpy, crumbling, sections everywhere.', height: 3.7, speed: 7, peelSpeed: 5.9, period: 3, barrels: .45, sections: .6, chop: .85, consistency: .1, whitewater: 1.5, length: 130, steepness: .9 },
+  mellow:   { name: 'No barrels',     note: 'Soft open faces that never throw. Carve all day.', height: 3.8, speed: 7, peelSpeed: 5.6, barrels: 0, consistency: .85, steepness: .85, length: 230 },
+  closeout: { name: 'Closeouts',      note: 'A few seconds of wall, then it all comes down. One big move and get out.', height: 4.2, speed: 8, peelSpeed: 7.5, period: 2, intensity: 1, length: 80, consistency: .8, steepness: 1.15 },
+  point:    { name: 'Point break',    note: 'One long, lined-up wall, always peeling the same way.', height: 4, speed: 7, peelSpeed: 5.8, period: 6, barrels: .7, consistency: 1, length: 390, direction: 1 },
+  slab:     { name: 'Barrel reef',    note: 'Short, thick and hollow from the first second.', height: 4.8, speed: 8.5, peelSpeed: 6.8, period: 6, intensity: 1, barrelSize: 1.25, barrelTime: 2.6, steepness: 1.25, consistency: .9, length: 110 },
+  mixed:    { name: 'Mixed set',      note: 'A different kind of wave every time.' },
+};
+const MIX = Object.keys(WAVES).filter(k => k !== 'mixed');
+export function setWave(cfg, kind) { cfg.kind = kind; cfg.now = kind; if (kind !== 'mixed') lay(cfg, kind); }
+export function nextWave(cfg, rand) { if (cfg.kind !== 'mixed') return; const o = MIX.filter(k => k !== cfg.now); cfg.now = o[Math.min(o.length - 1, Math.floor(rand() * o.length))]; lay(cfg, cfg.now); } // never the same twice running
+function lay(cfg, kind) { const { name, note, ...v } = WAVES[kind]; Object.assign(cfg.wave, defaults().wave, v); }
 export function defaults() {
   const o = {};
   for (const g in SCHEMA) { o[g] = {}; for (const k in SCHEMA[g]) o[g][k] = SCHEMA[g][k][0]; }
+  o.kind = o.now = 'classic'; // a key of WAVES, or 'custom' once a wave slider is moved
   o.wave.direction = 0; // 0 = alternate, 1 = right on screen, -1 = left on screen
   return o;
 }
