@@ -113,12 +113,15 @@ void main(){
 export const SKY_VS = `#version 300 es
 layout(location=0) in vec2 a; out vec2 v; void main(){ v=a; gl_Position=vec4(a,.9999,1.); }`;
 export const SKY_FS = HEAD + SEA + `
-in vec2 v; out vec4 o; uniform mat3 uRay; uniform vec2 uFoc;
+in vec2 v; out vec4 o; uniform mat3 uRay; uniform vec4 uSwell; uniform vec2 uFoc;
 uniform vec3 uS[9], uCloudT; uniform float uCover, uLand, uMoon;
 #define S uS
 void main(){
   vec2 fc=gl_FragCoord.xy; vec3 r=normalize(uRay*vec3(v.x*uFoc.x*uDir,v.y*uFoc.y,-1.));
   float az=atan(r.x,-r.z), el=r.y, sunAz=uDir*SUNAZ;
+  for(int i=0;i<2;i++){ float zl=i==0?uSwell.x:uSwell.z, k=i==0?uSwell.y:uSwell.w; if(k<.01||r.z>-.02) continue; // the next swells of the set, standing up out of the sea
+    float t=(zl-uCam.z)/r.z; vec3 q=uCam+r*t; float wx=uDir*q.x+uOX, n=texture(uNoise,vec2(wx*.004+float(i)*.37,.4)).a, top=k*(.75+.5*n); if(t<0.||q.y>top||q.y<0.) continue;
+    float g=q.y/top, st=texture(uNoise,vec2(wx*.05,q.y*.12+uT*.02)).r; vec3 c=water(.10+.20*g+.10*(st-.5)+(g>.78?.42:0.),fc); o=vec4(mix(c,S[1]/255.,i==0?.10:.26),1.); return; }
   if(el<-.0005){ float d=uCam.y/-r.y; vec3 HZ=mix(mix(W[6],S[1],.35),S[1],smoothstep(.5,.0,abs(az-SUNAZ))*uSunny)/255.; vec3 p=uCam+r*d; o=vec4(d>900.?HZ:mix(seaCol(p,d,fc),HZ,step(.6+bayer(fc)*.6,smoothstep(120.,620.,d))),1.); return; }
   az*=uDir; // sky and land keep their place whichever way the wave peels
   float sd=acos(clamp(dot(r,SUN),-1.,1.)), by=bayer(fc); if(uSunny<.3) sd+=3.*(.3-uSunny); sd+=.034*uMoon;

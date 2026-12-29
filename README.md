@@ -15,7 +15,8 @@ Play: https://jamesnicholson.github.io/swell-seeker/
 |---|---|---|
 | Steer / paddle | left thumb, stick appears where you press | arrows or WASD |
 | Paddle harder in the water, pop up on the wave, pump while riding | PADDLE / POP UP / PUMP | Space or J |
-| Stall for the barrel, grab in the air, duck-dive in the water | STALL / GRAB / DUCK | Shift or K |
+| Power turn: hold to load, let go at the lip (or at the bottom for speed) | hold PUMP, or hold a second finger anywhere | hold Space or J |
+| Stall for the barrel, hand in the wall inside it, grab in the air, let a wave go or duck-dive in the water | STALL / HAND / GRAB / PASS / DUCK | Shift or K |
 | Pause, restart, slow-mo, debug, dev panel, mute | top right (first two + DEV) | P, R, T, B, Tab, M |
 
 Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
@@ -26,12 +27,17 @@ On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pum
 The stick points where the board should go. Let go and the surfer trims on their own.
 Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
+Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
+Flow builds beside the curl and with linked moves, and drains on the shoulder. Full means more speed, spray and sound.
+Waves come in sets of three. The bars top left show this one and the two behind it; bigger waves score more.
+A heat is three minutes, best two waves count. Tap 3 MIN HEAT while waiting in the water.
 In the air: left/right spins, up/down flips, let go to spot the landing. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
 
 ## How it fits together
 - `src/config.js` every tunable; the dev panel is generated from it
 - `WAVES` in `src/config.js` the kinds of wave: sections, feel, board, framing, look and goal. `SECTIONS` is what a stretch of wave can be
 - `src/surfer/goal.js` what each wave asks for, three stars. `src/render/looks.js` places and the clock: 24 h of sky, sun, moon and light
+- `src/surfer/flow.js` the flow meter. `src/session.js` heats. The Ride sliders (`cfg.ride`: flow, power, tube, sets) scale each feature; at 0 the riding is exactly as it was without them
 - `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
 - `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries

@@ -23,6 +23,7 @@ export class Wave {
     this.segs = []; const plan = this.kind.plan; if (plan) for (let x = this.peak + 18, i = 0; x < this.end - 34; i++) { const type = plan[i % plan.length], x1 = x + SECTIONS[type].len * lerp(.85, 1.15, this.rand()); this.segs.push({ type, x0: x, x1, made: false }); x = x1; }
     this.startT = lead / p.speed; this.configure();
   }
+  rate(k) { this.worth = k; this.size *= 1 + (k - 1) * (this.kind.setK ?? 1); } // where it stands in its set
   get kind() { return WAVES[this.cfg.now] || WAVES.classic; }
   segAt(x) { return this.segs.find(s => x >= s.x0 && x < s.x1); }
   blend(x, key, v) { for (const s of this.segs) { if (x < s.x0 - 3) break; v = lerp(v, SECTIONS[s.type][key], smooth(s.x0 - 3, s.x0 + 3, x)); } return v; } // one section melts into the next

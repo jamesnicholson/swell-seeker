@@ -60,7 +60,7 @@ export class Pose {
       case S.PADDLE: case S.CATCH: { const q = this.paddle(s, time); if (st === S.CATCH) w.wade = 0; return q; }
       case S.RECOVER: { if (s.t > .65) return this.sit(s, time, sea); const q = copy(P.cling); q[5][0] += .15 * Math.sin(time * 6); q[6][0] -= .15 * Math.sin(time * 6); Object.assign(w, { turn: .6, toe: 1, roll: 0, elbow: 1, pitch: .04, sink: .06, look: [.5, .25, -.8], wade: 1, lift: 0 }); return q; }
       case S.POPUP: { if (s.t < .2) { set(1.2, [1, .05, 0]); return P.popup; } set(.7); return P.crouch; }
-      case S.BARREL: { set(.62, [1, .08, .05]); const q = copy(P.tube); q[4][1] += Math.sin(s.t * 7) * .06; q[4][2] += Math.sin(s.t * 4.3) * .05; q[3][1] += Math.sin(s.t * 5) * .05; return q; }
+      case S.BARREL: { set(.62, [1, .08, .05]); const q = copy(P.tube); if (s.hand > .05) { const k = s.hand; q[4][0] += (-.5 - q[4][0]) * k; q[4][1] += (.72 - q[4][1]) * k; q[4][2] += (-.62 - q[4][2]) * k; } q[4][1] += Math.sin(s.t * 7) * .06; q[4][2] += Math.sin(s.t * 4.3) * .05; q[3][1] += Math.sin(s.t * 5) * .05; return q; }
       case S.LAND: set(.4, [.9, -.15, .2]); return P.land;
       case S.AIR: case S.TRICK: set(s.grab === 'superman' ? 1.57 : .35, [.8, -.35, .3]); w.toe = s.grab === 'superman' ? 1 : 0; return s.grab ? P[s.grab] : mix(P.stand, P.crouch, Math.min(1, .5 + Math.abs(s.flipV || 0) * .08));
       case S.WIPE: { set(.3, [Math.cos(s.t * 9), 0, Math.sin(s.t * 9)], 1); const a = s.t * 17, n = Math.sin; return [[0,.5,0],[.12*n(a*.4),1,0],[.2*n(a*.4),1.3,0],[.5*n(a),1.45+.2*n(a*1.3),.35],[-.5*n(a*.8+1),1.4+.2*n(a),-.35],[.42*n(a*.9),-.2,.25],[-.45*n(a*.7+2),-.15,-.2]]; }

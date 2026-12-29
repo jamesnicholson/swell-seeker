@@ -6,7 +6,7 @@ export class Goal {
   get value() { return this.def ? this.run[this.def.key] : 0; }
   update() {
     const s = this.s, r = this.run, c = s.combo; if (!this.def) return; if (s.riding) r.top = Math.max(r.top, s.speed * 3.6);
-    if (s.mode === 'ride' || s.mode === 'air' || s.mode === 'floater') r.pts = c.total - this.t0 + Math.round(c.pts * (1 + Math.max(0, c.mult - 1) * .25));
+    if (s.mode === 'ride' || s.mode === 'air' || s.mode === 'floater') r.pts = Math.round(c.total - this.t0 + c.pts * c.x * c.scale);
     while (this.stars < 3 && this.value >= this.def.steps[this.stars]) { this.stars++; s.emit('star', { n: this.stars }); }
   }
 }

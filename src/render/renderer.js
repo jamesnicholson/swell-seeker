@@ -64,7 +64,7 @@ export class Renderer {
   use(P, g) { const gl = this.gl, u = P.u; gl.useProgram(P.p); const f = (k, v) => u[k] && gl.uniform1f(u[k], v);
     f('uT', g.time); f('uOX', this.ox || 0); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uTall', this.tall); f('uFoam', g.foam ?? 1); if (u.uSun) gl.uniform3f(u.uSun, ...this.sun()); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0); f('uChop', g.wave.cfg.wave.chop);
     const L = this.lit; if (u['uW[0]']) gl.uniform3fv(u['uW[0]'], L.water); if (u['uS[0]']) gl.uniform3fv(u['uS[0]'], L.sky); for (const [n, v] of [['uGlow', L.glow], ['uFoamT', L.foam], ['uAmb', L.amb], ['uCloudT', L.cloud]]) if (u[n]) gl.uniform3f(u[n], ...v); f('uSunny', L.sun); f('uMoon', L.moon); f('uBed', L.bed); f('uCover', L.cover); f('uLand', L.land);
-    if (u.uSurf) gl.uniform4f(u.uSurf, ...(g.surf || [0, 0, 0, 0])); if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
+    if (u.uSwell) gl.uniform4f(u.uSwell, ...(g.swell || [0, 0, 0, 0])); if (u.uSurf) gl.uniform4f(u.uSurf, ...(g.surf || [0, 0, 0, 0])); if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
   draw(g) {
     const gl = this.gl, P = this.P; gl.viewport(0, 0, this.w, this.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.noise);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
