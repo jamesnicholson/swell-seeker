@@ -42,6 +42,7 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
 - `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries
 - `src/surfer/` movement and state machine, trick names and combos, poses. No DOM or drawing
+- `src/render/camera.js` the view: where it sits in each phase, the upright swing between the curl and the wave ahead, and the safe zone that keeps the surfer in the picture. Sliders in `cfg.camera`: swing (0 = always look back at the curl) and react (speed, flow, power hits)
 - `src/render/` WebGL shaders, spray, surfer rasteriser. `src/ui/` touch, HUD, dev panel, sound
 
 The renderer and the physics read the same wave object, so the collision surface is what you see.

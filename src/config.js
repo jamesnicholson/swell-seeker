@@ -32,6 +32,10 @@ export const SCHEMA = {
     tube:  [1, 0, 2, 0.1, 'Barrel depth, hand and spit'],
     sets:  [1, 0, 2, 0.1, 'Set waves (difference in size)'],
   },
+  camera: {
+    swing: [1, 0, 1.5, 0.1, 'Upright: swing to look ahead (0 = off)'],
+    react: [1, 0, 2, 0.1, 'React to speed, flow and power hits'],
+  },
   day: { length: [6, 1, 30, 1, 'Length of a day (min)'] },
 };
 // Kinds of wave. Slider values are laid over the defaults; the rest is what makes each one its own place to surf:
@@ -42,7 +46,7 @@ export const WAVES = {
     goal: { key: 'pts', label: 'WAVE SCORE', steps: [800, 6000, 14000] } },
   big:      { name: 'Big waves',      note: 'A moving mountain. Drop hard, draw long lines and hang on to the speed.', tip: 'DROP DOWN THE FACE FOR SPEED', look: 'storm',
     height: 7, speed: 9.5, peelSpeed: 8, period: 7, barrelTime: 2.4, length: 260, consistency: .8, steepness: 1.05, plan: ['wall', 'wall', 'barrel'], feel: { drag: .42, turn: .74, fall: 2, drop: 1.4, pump: .8 },
-    board: { l: 1.3, w: .86, a: 'coral', b: 'gold' }, cam: { d: 1.12, y: .5, yaw: -.10 }, sound: 1.5, goal: { key: 'top', label: 'TOP SPEED', unit: 'KM/H', steps: [40, 50, 55] } },
+    board: { l: 1.3, w: .86, a: 'coral', b: 'gold' }, cam: { d: 1, yaw: -.10 }, sound: 1.5, goal: { key: 'top', label: 'TOP SPEED', unit: 'KM/H', steps: [40, 50, 55] } },
   small:    { name: 'Small waves',    note: 'Waist high and playful. Pump for speed, then hit the ramps.', tip: 'PUMP FOR SPEED, LAUNCH OFF THE RAMPS', look: 'lagoon',
     height: 2.3, speed: 5.5, peelSpeed: 4.2, period: 3, steepness: 1.2, barrels: 0, length: 170, whitewater: .7, consistency: .8, plan: ['ramp', 'fat', 'ramp', 'wall'], feel: { turn: 1.3, pump: 1.45, aerial: 1.22 },
     board: { l: .88, w: 1.14, a: 'gold', b: 'pink' }, cam: { d: 1.12, y: -.1 }, sound: .5, goal: { key: 'air', label: 'AIRS LANDED', steps: [1, 2, 4] } },
