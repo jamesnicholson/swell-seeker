@@ -5,6 +5,7 @@ const rot = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a), x = cross(k, 
 export class Actor {
   constructor() { this.main = new SpriteRaster('surfer'); this.loose = new SpriteRaster('board'); this.pose = new Pose(); this.fwd = [1, 0, 0]; this.up = [0, 1, 0]; this.dip = 0; this.dipV = 0; this.con = { on: false }; }
   mirror() { this.fwd = [-this.fwd[0], this.fwd[1], this.fwd[2]]; this.up = [-this.up[0], this.up[1], this.up[2]]; }
+  face(s) { this.fwd = [Math.cos(s.heading), 0, -Math.sin(s.heading)]; this.up = [0, 1, 0]; this.pose = new Pose(); } // a fresh start: already settled, no swinging round
   update(s, r, wave, dt, time) {
     const st = s.state, air = s.mode === 'air', wipe = st === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', o = this.pose.out; let sl = s.riding || s.mode === 'catch' ? s.slope : s.mode === 'water' ? Math.atan(s.pitchTo || 0) : air ? .5 : .05;
     const plan = !s.under && (s.riding || s.mode === 'catch'), sw = Math.min(1.5, sl), con = this.contact(s, wave, dt, plan, sw); if (s.riding && s.f > .8) sl *= 1 - (s.f - .8) * .8;

@@ -65,7 +65,7 @@ class App {
     this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt, this.r.tall); fx.update(dt, w);
   }
   carry(g, dt) { // the wave's frame moves when a new wave is born: bring camera, foam and sea along with it
-    const c = this.cam, r = this.r; if (this.cuts !== g.cuts) { this.cuts = g.cuts; this.cam = null; this.fx.clear(); this.track.clear(); r.sunSide = g.wave.dir; g.shift = null; }
+    const c = this.cam, r = this.r; if (this.cuts !== g.cuts) { this.cuts = g.cuts; this.cam = null; this.actor.face(g.surfer); this.fx.clear(); this.track.clear(); r.sunSide = g.wave.dir; g.shift = null; }
     const m = g.shift; g.shift = null; if (m) { this.fx.shift(m); this.track.clear(); if (c) { c.z += m.dz; if (m.flip) { c.x = 2 * m.x - c.x; c.yaw *= -1; } } if (m.flip) { r.ox = (r.ox || 0) - g.wave.dir * 2 * m.x; this.actor.mirror(); } }
     r.sunSide = damp(r.sunSide, g.wave.dir, 1.6, dt);
   }

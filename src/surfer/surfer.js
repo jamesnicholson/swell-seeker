@@ -3,6 +3,7 @@
 import { clamp, lerp, smooth, damp, wrap } from '../config.js';
 import { R_TIP, R_CREST } from '../wave/profile.js';
 import { Combo, TRICKS, nameAir } from './tricks.js';
+export const SIT = -.22; // waiting: side-on, turned a touch toward the beach so the face shows
 export const S = { FLOAT: 'Floating', PADDLE: 'Paddling', CATCH: 'Catching wave', POPUP: 'Pop-up', RIDE: 'Riding', TURN: 'Turning', PUMP: 'Pumping', BOTTOM: 'Bottom turn', TOP: 'Top turn', CUTBACK: 'Cutback', CARVE: 'Carving', BARREL: 'Barrel riding', FLOATER: 'Floater', AIR: 'Aerial', TRICK: 'Trick', LAND: 'Landing', WIPE: 'Wipeout', RECOVER: 'Recovery' };
 const G = 9.8, LIFT = 9, DROP = .5; // LIFT: fastest the water carries a fallen surfer up (m/s). DROP: seconds to come down off a floater
 // Catching: stick-only paddling effort; how early the pop-up opens and when the surfer stands up regardless (s); what each take-off gives you
@@ -18,7 +19,7 @@ const DROPS = {
 export class Surfer {
   constructor(cfg, wave) {
     this.cfg = cfg; this.wave = wave; this.combo = new Combo(); this.events = []; this.p = {}; this.col = wave.col;
-    this.x = 0; this.wz = 0; this.z = 0; this.y = 0; this.vx = 0; this.vz = 0; this.vy = 0; this.f = 0; this.speed = 0; this.heading = Math.PI / 2; this.lean = 0; this.slope = 0; this.omega = 0;
+    this.x = 0; this.wz = 0; this.z = 0; this.y = 0; this.vx = 0; this.vz = 0; this.vy = 0; this.f = 0; this.speed = 0; this.heading = SIT; this.lean = 0; this.slope = 0; this.omega = 0;
     this.balance = 1; this.tube = 0; this.tubeTime = 0; this.t = 0; this.stroke = 0; this.momentum = 0; this.spin = 0; this.flip = 0; this.grab = null; this.rideTime = 0; this.crouch = 0; this.pump = 0; this.cause = '';
     this.duck = 0; this.board = null; this.stats = { waves: 0, barrels: 0, bestBarrel: 0, airs: 0, wipeouts: 0 }; this.set(S.FLOAT);
   }
@@ -46,7 +47,7 @@ export class Surfer {
     if (going || this.turning) this.heading += wrap((mag > .15 || this.turning ? Math.atan2(-dz, dx) : this.heading) - this.heading) * (1 - Math.exp(-(this.turning ? 7 : 5) * dt));
     // the stick paddles steadily, tapping the button digs in harder, and the board glides when you stop
     const aim = mag > .15 ? mag * CRUISE : 0; this.momentum = damp(this.momentum, aim, aim > this.momentum ? 2.6 * P : this.power > 0 ? .15 : .4, dt);
-    if (going) { this.set(S.PADDLE); this.stroke += dt * (5 + 4 * this.momentum + 5 * Math.min(1, this.power * 2)); } else if (this.t > .3) { this.set(S.FLOAT); if (!this.turning) this.heading += wrap(.38 - this.heading) * (1 - Math.exp(-1.3 * dt)); } // sit side-on, nose a little out to sea
+    if (going) { this.set(S.PADDLE); this.stroke += dt * (5 + 4 * this.momentum + 5 * Math.min(1, this.power * 2)); } else if (this.t > .3) { this.set(S.FLOAT); if (!this.turning) this.heading += wrap(SIT - this.heading) * (1 - Math.exp(-1.3 * dt)); }
     const v = Math.min(this.momentum * 3.5 * P, this.turning ? w.speed * .47 : 99); this.vx = Math.cos(this.heading) * v; this.vz = -Math.sin(this.heading) * v; this.speed = v;
     if (this.vz < 0 && !this.passed) this.vz *= smooth(-5, -.5, this.wz - w.breakZ);  // the lineup holds you: paddling further out only meets the wave before it stands up
     this.x += this.vx * dt; this.wz += this.vz * dt; this.z = this.wz - w.z; { const y = w.surfaceY(c, this.z); this.y = this.passed ? this.y + clamp(y - this.y, -LIFT * dt, LIFT * dt) : y; } if (this.passed) this.ease(dt); else this.drop = null;
@@ -206,6 +207,6 @@ export class Surfer {
   recover(dt, inp, c) { // the leash brings the board back
     this.z = this.wz - this.wave.z; { const y = this.wave.surfaceY(c, this.z); this.y += clamp(y - this.y, -LIFT * dt, LIFT * dt); } const b = this.board, k = 1 - Math.exp(-4 * dt);
     if (b) { b.x += (this.x - b.x) * k; b.z += (this.z - b.z) * k; b.y = this.wave.surfaceY(c, b.z); b.r += wrap(-b.r) * k; }
-    this.speed = this.momentum = 0; this.lean = 0; this.heading = damp(this.heading, .38, 4, dt); if (this.t > .5) this.board = null; if (this.t > 1.1) { this.board = null; this.set(S.FLOAT); }
+    this.speed = this.momentum = 0; this.lean = 0; this.heading = damp(this.heading, SIT, 4, dt); if (this.t > .5) this.board = null; if (this.t > 1.1) { this.board = null; this.set(S.FLOAT); }
   }
 }

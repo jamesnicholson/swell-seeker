@@ -81,3 +81,8 @@ test('the track a board leaves is stuck to the water and never stretches into sh
     i.aP = i.a && !a0; a0 = i.a; const n = g.wave.count; g.step(i); s.events.length = 0; if (n !== g.wave.count) t.clear(); if (k % 4) continue; g.wave.build(s.x); const on = s.riding || s.mode === 'catch', c = A.contact(s, g.wave, 1 / 30, on, Math.min(1.5, s.slope)); t.update(1 / 30, c, g.wave);
     for (const [o, m] of t.runs) for (let v = o; v < o + m - 2; v++) { const p = v * TV, q = p + 2 * TV, d = Math.hypot(t.data[p] - t.data[q], t.data[p + 1] - t.data[q + 1], t.data[p + 2] - t.data[q + 2]); assert.ok(Number.isFinite(d) && d < 2, 'gap ' + d); seen++; }
     if (on) { assert.ok(Math.abs(c.trim) < .6 && Math.abs(A.dip) < .17); } } assert.ok(seen > 2000 && t.p.length <= 111); });
+test('paddling hands go forward through the air and back through the water', async () => {
+  const { Pose } = await import('../src/surfer/pose.js'); const p = new Pose(), s = { state: S.PADDLE, mode: 'water', stroke: 0, momentum: 1, power: 0, speed: 3, t: 0, y: 0 }; let air = 0, wet = 0, last;
+  for (let i = 0; i < 600; i++) { s.t += 1 / 120; s.stroke += 9 / 120; p.update(s, 1 / 120, i / 120); const h = [...p.out.handF]; if (i > 200) { const d = h[0] - last[0]; if (h[1] > .14) air += d; if (h[1] < .02) wet += d; } last = h; }
+  assert.ok(air > .5, `through the air ${air}`); assert.ok(wet < -.5, `through the water ${wet}`);
+});
