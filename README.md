@@ -17,7 +17,7 @@ Play: https://jamesnicholson.github.io/swell-seeker/
 | Paddle harder in the water, pop up on the wave, pump while riding | PADDLE / POP UP / PUMP | Space or J |
 | Power turn: hold to load, let go at the lip (or at the bottom for speed) | hold PUMP, or hold a second finger anywhere | hold Space or J |
 | Stall for the barrel, hand in the wall inside it, grab in the air, let a wave go or duck-dive in the water | STALL / HAND / GRAB / PASS / DUCK | Shift or K |
-| Pause, restart, slow-mo, debug, dev panel, mute | top right (first two + DEV) | P, R, T, B, Tab, M |
+| Pause, restart, slow-mo, debug, dev panel, mute | top right; upright, the pause icon opens a menu with all of these, heats, full screen and turn | P, R, T, B, Tab, M |
 
 Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
 closes on the surfer. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
@@ -42,6 +42,7 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
 - `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries
 - `src/surfer/` movement and state machine, trick names and combos, poses. No DOM or drawing
+- Upright has its own layout (`Hud.upright`): everything to read sits in the sky, the lower third is for thumbs. Add the page to the Home Screen on an iPhone, or pick FULL SCREEN on Android, to lose the browser bars
 - `src/render/camera.js` the view: where it sits in each phase, the upright swing between the curl and the wave ahead, and the safe zone that keeps the surfer in the picture. Sliders in `cfg.camera`: swing (0 = always look back at the curl) and react (speed, flow, power hits)
 - `src/render/` WebGL shaders, spray, surfer rasteriser. `src/ui/` touch, HUD, dev panel, sound
 

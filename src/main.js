@@ -8,15 +8,17 @@ class App {
     this.r = new Renderer($('gl')); this.game = new Game(this.cfg); this.fx = new Particles(); this.actor = new Actor(); this.track = new Track(); this.audio = new Audio(); this.input = new Input($('hud'), this.r); this.hud = new Hud($('hud')); this.slow = 1; this.paused = false; this.acc = 0; this.shake = 0; this.flash = 0; this.eye = new Camera(); this.v = { wave: this.game.wave, sprites: [] };
     this.hour = 6; this.stars = {}; try { this.stars = JSON.parse(localStorage.getItem(STARS) || '{}') || {}; } catch {} this.heats = {}; try { this.heats = JSON.parse(localStorage.getItem(HEATS) || '{}') || {}; } catch {} this.hud.kind(); this.panel = new DevPanel($('dev'), this); this.input.mode = () => this.game.surfer.mode; this.input.onTap = p => this.hud.tap(p);
     this.input.onKey = k => { this.audio.start(); if (k === 'KeyP') this.paused = !this.paused; if (k === 'KeyR') this.game.restart(); if (k === 'KeyN') this.game.restart(); if (k === 'KeyM') this.muted = !this.muted; if (k === 'KeyB') this.debug = !this.debug; if (k === 'KeyT') this.slow = this.slow < 1 ? 1 : .25; if (k === 'Backquote' || k === 'Tab') this.panel.toggle(); };
-    this.input.onLift = () => this.audio.start(); // on the lift, never the touch: Safari blocks sound for good if it is first opened as a finger lands
+    this.input.onLift = () => { this.audio.start(); if (this.fill) { this.fill = false; this.fillScreen(); } }; // on the lift, never the touch: Safari blocks sound for good if it is first opened as a finger lands
     document.addEventListener('visibilitychange', () => { this.last = 0; this.input.clear(); this.audio.rest(document.hidden); });
   }
   // TURN lays the game out the other way round, for phones with rotation locked. Turning the phone itself always wins.
   turn(on = !this.input.turned) { this.input.turned = on; $('stage').classList.toggle('turned', on); }
   orient() { // called every frame: notices either kind of turn
-    const up = innerHeight >= innerWidth; if (this.up !== undefined && up !== this.up) this.turn(false); this.up = up; this.r.resize();
+    const up = innerHeight >= innerWidth; if (this.up !== undefined && up !== this.up) this.turn(false); this.up = up; this.r.resize(); if (!((this.looks = (this.looks || 0) + 1) % 30) || this.r.cw !== this.sawW || this.r.ch !== this.sawH) { this.sawW = this.r.cw; this.sawH = this.r.ch; /* the notch can be reported after the first frames, so keep looking */ this.r.inset = this.input.turned ? 0 : Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch')) || 0) * this.r.h / this.r.ch); }
     const tall = this.r.h > this.r.w; if (this.wasTall !== undefined && tall !== this.wasTall) { this.input.clear(); this.input.flick = null; this.eye.reset(); this.settle = 0; } this.wasTall = tall;
   }
+  canFill() { return !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false; } // not on iPhones: there, Add to Home Screen does it
+  fillScreen() { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }))?.catch?.(() => {}); } catch {} }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.cfg)); } catch {} }
   star(n) { const k = this.cfg.now; if (this.cfg.kind === 'custom' || n <= (this.stars[k] || 0)) return; this.stars[k] = n; try { localStorage.setItem(STARS, JSON.stringify(this.stars)); } catch {} } // sliders moved: no stars kept
   heat() { this.record = 0; this.paused = false; this.panel.toggle(false); this.game.heat(); this.hud.kind(); }

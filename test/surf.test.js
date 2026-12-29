@@ -158,3 +158,17 @@ test('camera: sideways keeps looking at the curl', async () => { await film('cla
 test('camera: a power hit pushes in, and with react at 0 nothing does', async () => { const { Camera } = await import('../src/render/camera.js');
   const run = react => { const g = new Game(defaults(), rng(3)), s = g.surfer, c = new Camera(), dist = o => Math.hypot(o.x - s.x, o.z - s.z); for (let i = 0; i < 300; i++) c.update(s, g.wave, UP, 1 / 60, { swing: 1, react }); const a = dist(c.update(s, g.wave, UP, 1 / 60, { swing: 1, react })); c.hit(1); let b = a; for (let i = 0; i < 20; i++) b = Math.min(b, dist(c.update(s, g.wave, UP, 1 / 60, { swing: 1, react }))); return a - b; };
   assert.ok(run(1) > .5); assert.ok(Math.abs(run(0)) < .05); });
+
+// ---- the upright layout ---------------------------------------------------------------------------
+const { Hud } = await import('../src/ui/hud.js');
+function hudRig(W, H, kind, inset = 0) {
+  const c = defaults(); setWave(c, kind); const g = new Game(c, rng(34)), rects = [], ctx = { fillStyle: '', clearRect() {}, fillRect(x, y, w, h) { rects.push([x, y, w, h]); } }, hud = new Hud({ getContext: () => ctx, width: W, height: H });
+  const up = Math.min(70, H * .1), input = { touch: true, marks: [], stick: null, btn: { a: new Set(), b: new Set() }, layout: () => ({ a: { x: W - 36, y: H - 68 - up, r: 26 }, b: { x: W - 94, y: H - 40 - up, r: 23 } }) };
+  const app = { game: g, cfg: c, input, r: { w: W, h: H, inset, phase: 'EARLY MORNING', project: () => ({ x: W * .4, y: H * .55, w: 10 }) }, shots: true, canFill: () => true, paused: false, slow: 1, turn() {}, heat() { g.heat(); }, panel: { toggle() {} } }; hud.kind(); return { g, hud, app, rects };
+}
+test('upright: nothing runs off the sides or under the notch, and only buttons sit in the thumb zone, on every wave', () => {
+  for (const [W, H] of [[300, 510], [300, 640]]) for (const k of KINDS) { const { g, hud, app, rects } = hudRig(W, H, k, 30), s = g.surfer; app.input.touch = false; let a0 = 0;
+    for (let n = 0; n < 120 * 40; n++) { const i = { x: 0, y: 0, a: 0, b: 0 }, d = g.wave.peak + 6 - s.x; if (s.mode === 'water') { if (s.z > 12 && Math.abs(d) > 2) i.x = Math.sign(d); else i.y = 1; } else if (s.state === S.CATCH) i.a = s.popOff > -.02; else literal(s, i, g); i.aP = i.a && !a0; i.bP = 0; a0 = i.a; g.step(i); for (const e of s.events) hud.event(e); s.events.length = 0; if (n % 12) continue;
+      rects.length = 0; app.shots = true; hud.draw(app, .1); for (const [x, y, w, h] of rects) { assert.ok(x >= -1 && x + w <= W + 1, `${k} ${s.state}: ${x},${y} ${w}x${h} off the side`); assert.ok(y >= 25, `${k} ${s.state}: ${y} under the notch`); assert.ok(y + h < H * .74, `${k} ${s.state}: ${y} in the thumb zone`); } } } });
+test('upright: pausing opens one menu whose rows do not overlap, and swallows stray taps', () => { const { hud, app } = hudRig(300, 510, 'classic'); hud.draw(app, .1); const pause = hud.menu[0]; assert.ok(hud.tap({ x: (pause.x0 + pause.x1) / 2, y: 10 }) && app.paused); app.shots = false; globalThis.document ??= {}; hud.draw(app, .1); const m = [...hud.menu]; assert.equal(m.length, 7);
+  m.forEach((a, i) => { assert.ok(a.y1 - a.y0 >= 33 && a.y0 >= 0 && a.y1 <= 510); if (i) assert.ok(a.y0 >= m[i - 1].y1); }); assert.ok(hud.tap({ x: 5, y: 500 }) && app.paused); hud.tap({ x: 150, y: (m[0].y0 + m[0].y1) / 2 }); assert.equal(app.paused, false); });

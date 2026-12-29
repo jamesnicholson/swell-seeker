@@ -26,7 +26,7 @@ export class Camera {
       if (wet || m === 'tumble' && s.z < -1) u = { ...t, yaw: .30, d: 11 - far, h: 1.0 + .84 * H * passing + 1.5 * far, pitch: .02 - .24 * passing - .17 * far };
       else if (m === 'tumble') u = { ...t, d: 13 * big };
       else { const air = m === 'air' ? 1 : 0;
-        u = { ...t, x: t.x - .3, y: lerp(H * lerp(.40, .32, grand), s.y, air ? .72 : .30), yaw: lerp(.74, 1.02, tube), d: lerp(9.2 * big * (1 - .16 * grand), 6.6, tube) + air * 2.6, h: lerp(-.35, -.55, tube) - air * .6, pitch: lerp(.10 + .03 * grand, .16, tube) + air * .02 };
+        u = { ...t, x: t.x - .3, y: lerp(H * lerp(.40, .32, grand), s.y, air ? .72 : .30), yaw: lerp(.74, lerp(.5, 1.05, smooth(.45, 1.1, s.age)), tube), d: lerp(9.2 * big * (1 - .16 * grand), lerp(7.6, 6.6, smooth(.45, 1.1, s.age)), tube) + air * 2.6, h: lerp(-.35, -.55, tube) - air * .6, pitch: lerp(.10 + .03 * grand, .16, tube) + air * .02 };
         const v = { x: s.x + 1.7, y: lerp(H * .3, s.y, .3 + .35 * air), yaw: -.55 * wide, d: 10 * big * (1 - .16 * grand) + air * 2.5, h: .9, pitch: .03 + .03 * grand, fov: .66 }; for (const k in v) u[k] = lerp(u[k], v[k], sw); }
       // The drop: as the wave lifts you the view climbs over the ledge to look down the face, hangs there while the ring closes, then plunges with you and bottoms out low.
       if (m === 'catch' && s.state === S.CATCH) { const up = smooth(0, .55, s.t); u.h += 4.3 * up; u.pitch -= .47 * up; u.yaw -= .22 * up; u.d -= 2.6 * up; u.fov += .05 * up; }
