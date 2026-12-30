@@ -1,6 +1,6 @@
 import { defaults, WAVES, setWave, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js'; import { how } from './surfer/fall.js';
 import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Camera } from './render/camera.js'; import { Track } from './render/track.js'; import { Actor } from './render/actor.js';
-import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js';
+import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js'; import { keepFresh } from './fresh.js';
 const $ = id => document.getElementById(id), KEY = 'swellseeker.tuning.v1', STARS = 'swellseeker.stars.v1', HEATS = 'swellseeker.heats.v1';
 class App {
   constructor() {
@@ -81,6 +81,6 @@ class App {
   }
   run() { const f = t => { const d = this.last ? (t - this.last) / 1000 : 1 / 60; this.last = t; requestAnimationFrame(f); if (!this.manual) this.tick(d); }; requestAnimationFrame(f); }
 }
-try { const app = window.app = new App(); app.run(); } catch (e) { document.body.innerHTML = '<p style="color:#fff;font:16px sans-serif;padding:24px">This game needs WebGL2, which this browser did not provide.<br>' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); }
+try { const app = window.app = new App(); app.run(); keepFresh(back => { const g = app.game; return back ? g.surfer.mode === 'water' && !g.session : !app.input.any; }); } catch (e) { document.body.innerHTML = '<p style="color:#fff;font:16px sans-serif;padding:24px">This game needs WebGL2, which this browser did not provide.<br>' + String(e.message).replace(/</g, '&lt;') + '</p>'; console.error(e); }
 // Scripted play for screenshots: app.manual = true, then drive(seconds, brain)
 window.drive = (secs, brain, stop) => { const a = window.app; a.manual = true; for (let i = 0; i < secs * 60; i++) { const inp = { x: 0, y: 0, a: false, b: false }; const s = a.game.surfer; if (brain) brain(s, inp, a.game); inp.aP = inp.a && !a._a; inp.bP = inp.b && !a._b; a._a = inp.a; a._b = inp.b; a.tick(1 / 60, inp); if (stop && stop(s)) break; } const s = a.game.surfer; return [s.state, +s.age.toFixed(2), +s.f.toFixed(2), +s.speed.toFixed(1), +s.x.toFixed(1), +s.z.toFixed(1), s.cause]; };

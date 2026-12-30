@@ -7,7 +7,7 @@ Play: https://jamesnicholson.github.io/swell-seeker/
     npm install
     node build.mjs --serve   # http://localhost:5195, rebuilds on every refresh
     node build.mjs           # dist/index.html, one self-contained file
-    npm run deploy           # build and put it on the live site (gh-pages branch)
+    npm run deploy           # build and put it on the live site (gh-pages branch); open pages pick it up by themselves (src/fresh.js)
     npm test                 # bots play the game through the real inputs
 
 ## Controls
