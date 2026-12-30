@@ -27,6 +27,8 @@ On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pum
 The stick points where the board should go. Let go and the surfer trims on their own.
 The first bottom turn: after the pop-up the surfer rides the drop to the bottom, then leans into one long arc back up. Steer to start it sooner.
 The weather changes by itself as you surf. The dev panel (Tab, or DEV PANEL in the pause menu) can hold any one: Weather, next to Time of day.
+Weight: the stick is read from the board's point of view. In the drop, pull up to sit back and keep the nose clear; straight down buries it. While riding, a harder push leans harder, a softer one draws a longer turn that keeps its speed. The little board on screen shows your weight (dot) and where the wave wants it (ring). Android phones feel it too; where the browser cannot vibrate there is a soft knock instead.
+
 Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
 Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
@@ -40,6 +42,7 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 - `WAVES` in `src/config.js` the kinds of wave: sections, feel, board, framing, look and goal. `SECTIONS` is what a stretch of wave can be
 - `src/surfer/goal.js` what each wave asks for, three stars. `src/render/looks.js` places and the clock: 24 h of sky, sun, moon and light
 - `src/render/weather.js` the weather: seven skies, what each place gets, and how one drifts into the next. Looks and sound only, the waves never read it. Clouds, coast and sail are banks at different distances in `SKY_FS`, so they slide by at different speeds
+- `src/surfer/weight.js` where the surfer's weight is, where it should be, the nose and the grip of the rail (`cfg.ride.weight`, 0 = off; `cfg.ride.assist`). `src/ui/haptics.js` turns it into vibration (`cfg.touch.haptics`)
 - `src/surfer/flow.js` the flow meter. `src/session.js` heats. The Ride sliders (`cfg.ride`: flow, power, tube, sets) scale each feature; at 0 the riding is exactly as it was without them
 - `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave

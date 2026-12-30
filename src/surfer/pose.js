@@ -20,7 +20,7 @@ const P = {
 const mix = (a, b, t) => a.map((p, i) => p.map((v, k) => v + (b[i][k] - v) * t));
 const copy = p => p.map(v => [...v]), slide = (p, d) => p.map(v => [v[0] + d, v[1], v[2]]);
 export class Pose {
-  constructor() { this.stance = new Stance(); this.afloat = new Afloat(); this.fall = new Fall(); this.grab = new Grab(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, look: [1, 0, 0], wade: 1 }; }
+  constructor() { this.shuf = [0, 0, 0, 0]; this.stance = new Stance(); this.afloat = new Afloat(); this.fall = new Fall(); this.grab = new Grab(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, look: [1, 0, 0], wade: 1 }; }
   target(s, time, sea) {
     const st = s.state, w = this.w, at = footing(s.wave?.kind?.board), off = at.mid - MID, ff = [at.front, FF[1], FF[2]], fb = [at.back, FB[1], FB[2]], c = Math.min(1, s.crouch), set = (turn, look = [1, .02, .12], elbow = -1) => Object.assign(w, { turn, look, elbow, toe: 0, roll: 0, tip: 0, yaw: 0, pitch: 0, sink: 0, wade: 0, lift: 0 });
     if (this.fall.busy) { const F = this.fall; if (F.on && s.t <= 1.15 + (s.loft || 0)) return F.air(s, sea, w); const q = F.water(s, time, sea, w), k = smooth(.84, 1, F.climb); if (!k) return q; // off the board, or climbing back on
@@ -31,14 +31,17 @@ export class Pose {
       case S.POPUP: if (s.t < .16) { set(1.2, [1, .05, 0]); return slide(P.popup, off); } break; // hands down, feet under, then rise into the stance
     }
     // on their feet: stance.js moves the body; grabs (grab.js) and walking to the nose go on top of it
-    const t = this.stance, B = t.B; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = w.tip = w.yaw = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; w.tr = w.ty = w.tp = 0; let q = t.build(s, B, ff, fb); if (this.grab.on) return this.grab.over(q, at, s.wave?.kind?.board, time, w);
+    const t = this.stance, B = t.B; ff[0] += this.shuf[0]; ff[1] += this.shuf[2]; fb[0] += this.shuf[1]; fb[1] += this.shuf[3]; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = w.tip = w.yaw = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; w.tr = w.ty = w.tp = 0; let q = t.build(s, B, ff, fb); if (this.grab.on) return this.grab.over(q, at, s.wave?.kind?.board, time, w);
     if (s.nose > .02) { const n = smooth(.1, 1, s.nose), wob = (s.wobble || 0) * Math.sin(time * 9) * .1, a = smooth(0, .42, s.nose), b = smooth(.3, .8, s.nose), c = smooth(.7, 1, s.nose), hop = k => 4 * k * (1 - k); const N = copy(P.nose), z = Math.sin(time * 1.5), y = Math.sin(time * 2.3 + 1), dip = .05 + .04 * Math.sin(time * 1.1); // up there: knees give, hips sway, the arms do the balancing
       N[0][1] -= dip; N[1][1] -= dip * .9; N[2][1] -= dip * .8; N[0][2] += .04 * z; N[1][2] -= .03 * z; N[1][0] -= .05 + .02 * y; N[3][1] += .1 * z - dip; N[4][1] -= .12 * z + dip; N[3][2] += .06 * y; N[4][2] += .08 * y; q = mix(q, N, n); // cross-step: back foot over, front foot past it, back foot up beside it
       q[6] = [lerp(lerp(at.back, .6, a), .93, c), .08 + .1 * (hop(a) + hop(c)), .05 * n + .13 * hop(a)]; q[5] = [lerp(at.front, 1.12, b), .08 + .1 * hop(b), -.05]; q[3][1] += wob; q[4][1] -= wob; q[1][0] -= .05 * (s.wobble || 0); w.turn = lerp(w.turn, 1.1, n); w.pitch -= .05 * n; }
     return q;
   }
+  // Feet follow the weight when it stays put: the front one creeps up the board to run, the back one steps onto the tail to turn or slow. A longboard has room to walk.
+  shuffle(s, on, dt) { const g = on && s.weight ? s.weight.fore : 0, L = s.wave?.kind?.board?.round ? 2.2 : 1, to = [(g > 0 ? .09 : .05) * g * L, (g > 0 ? .07 : .1) * g * L], q = this.shuf; for (let i = 0; i < 2; i++) { const d = (to[i] - q[i]) * (1 - Math.exp(-5 * dt)); q[i] += d; q[i + 2] = Math.min(.05, Math.abs(d) / Math.max(dt, 1e-4) * .16); } }
   update(s, dt, time, sea = [0, 0, -1], rip = 0, sky = null) {
     const feet = s.riding || s.mode === 'floater' || s.mode === 'air' || s.state === S.POPUP && s.t >= .16, st = this.stance; st.B = s.wave && s.wave.dir < 0 ? 1 : -1; if (feet && dt > 0) st.step(s, st.B, dt, time, rip); else if (!feet) st.on = 0; this.out.sky = feet ? sky : null; const quick = feet ? lerp(1, 2.1, smooth(0, .4, st.on)) : 1;
+    this.shuffle(s, feet && !(s.nose > .02) && s.mode !== 'air', dt);
     this.grab.step(s, dt); this.fall.step(s, dt, this.j[0]); const climbing = this.fall.busy && !this.fall.on;
     const wet = s.mode === 'water' || s.mode === 'recover' || s.state === S.CATCH; if (wet) { this.afloat.step(s, dt, time, sea, sky || [0, 1, 0]); this.out.sky = sky; if (climbing) this.afloat.lie = .62; } else this.afloat.lie = null; // they arrive on their belly, and sit up from there
     const T = this.target(s, time, sea), wild = s.state === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', slow = s.state === S.FLOAT || s.state === S.RECOVER ? 1.25 : 1; let left = Math.min(dt, .1);

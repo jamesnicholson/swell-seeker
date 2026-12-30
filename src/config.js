@@ -31,12 +31,15 @@ export const SCHEMA = {
     power: [1, 0, 2, 0.1, 'Power turns'],
     tube:  [1, 0, 2, 0.1, 'Barrel depth, hand and spit'],
     sets:  [1, 0, 2, 0.1, 'Set waves (difference in size)'],
+    weight: [1, 0, 1.5, 0.1, 'Body weight on the board (0 = off)'],
+    assist: [0.5, 0, 1, 0.05, 'Help with weight (1 = surfer does it all)'],
     runout: [1, 0, 2, 0.1, 'Running out of wave (0 = never)'],
   },
   camera: {
     swing: [1, 0, 1.5, 0.1, 'Upright: swing to look ahead (0 = off)'],
     react: [1, 0, 2, 0.1, 'React to speed, flow and power hits'],
   },
+  touch: { haptics: [1, 0, 2, 0.1, 'Vibration (0 = off)'] },
   day: { length: [6, 1, 30, 1, 'Length of a day (min)'] },
 };
 // Kinds of wave. Slider values are laid over the defaults; the rest is what makes each one its own place to surf:

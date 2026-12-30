@@ -37,6 +37,8 @@ export class Stance {
     w.fore = -.07 + .06 * sp * (1 - a) - .09 * press - .07 * thrown - (s.stall ? .13 : 0) + (s.pump > 0 && s.pump < .16 ? .07 : 0) + .1 * climb - .03 * fall + .018 * n(1.1, 2);
     w.side = -.13 + (T > 0 ? .06 * T : .09 * T) + .014 * n(1.3, 4); // hips press forward over the toes, or sit back over the heels
     w.fold = .26 + .42 * (1 - clamp(w.ext, 0, 1)) + (T > 0 ? -.12 * T : -.14 * T); w.nose = .13 + .1 * sp * (1 - a) - .1 * fall + .4 * climb - (s.stall ? .14 : 0) + (tube ? .12 : 0);
+    // where the surfer has put their weight: hips slide over that foot, the back tips with them and the free leg straightens
+    const W = !air && !tube && s.weight || null; if (W) { const g = W.fore, bad = Math.min(1, W.press); w.fore += .13 * g; w.nose += .12 * g - .3 * bad; w.fold += .06 * Math.abs(g); w.ext -= .1 * Math.max(0, -g) + .12 * bad; w.fu += .25 * bad; w.bu += .4 * bad; }
     // chest leads the hips into the turn
     w.turn = .75 - (lead > 0 ? .72 : .86) * lead - .3 * thrown * Math.sign(T || 1) + .05 * n(.9, 1); w.hips = .5 - .26 * T; if (tube) { w.turn = .72; w.hips = .55; }
     w.roll = .16 * climb - .12 * fall - .05 + .04 * n(1.2, 3);
@@ -45,7 +47,8 @@ export class Stance {
     const side = v => v > 0 ? ARMS.toes : ARMS.heels; set(side(lead), Math.min(1, a * 1.1)); back(side(T), Math.min(1, Math.abs(T) * 1.1)); set(ARMS.throw, thrown * .6); back(ARMS.throw, thrown * .85);
     w.fu += .34 * fall - .24 * climb; w.bu += .34 * climb - .04 * fall; // arms balance against the horizon, not the board
     if (load) { w.bu -= .3 * load; w.bf -= .3 * load; w.fu += .12 * load; } // wind up
-    if (air) { set(ARMS.air, .9); back(ARMS.air, .9); const q = s.t * 4.2; w.fu += .34 * Math.sin(q) - .55 * tuck; w.ff += .4 * Math.cos(q) + .25 * tuck; w.bu += .34 * Math.sin(q + 2.4) - .2 * tuck; w.bf += .4 * Math.cos(q + 2.4); } // arms circle to keep the board under them, if (tube) { set(ARMS.tube, .9); back(ARMS.tube, .9); }
+    if (air) { set(ARMS.air, .9); back(ARMS.air, .9); const q = s.t * 4.2; w.fu += .34 * Math.sin(q) - .55 * tuck; w.ff += .4 * Math.cos(q) + .25 * tuck; w.bu += .34 * Math.sin(q + 2.4) - .2 * tuck; w.bf += .4 * Math.cos(q + 2.4); } // arms circle to keep the board under them
+    if (tube) { set(ARMS.tube, .9); back(ARMS.tube, .9); }
     if (shaky) { const q = time * 9; w.fu += shaky * (.3 + .45 * Math.sin(q)); w.bu += shaky * (.3 - .45 * Math.sin(q + .5)); w.fold += .1 * shaky * Math.sin(q * .6); } // fighting for it
     w.fu += .07 * n(1.9, 2); w.ff += .06 * n(1.4, 5); w.bu += .08 * n(1.7, 6); w.bf += .07 * n(1.2, 3);
     // arms have weight: they trail the shoulders round, lift as the body drops and hang as it rises
