@@ -159,6 +159,13 @@ test('camera: a power hit pushes in, and with react at 0 nothing does', async ()
   const run = react => { const g = new Game(defaults(), rng(3)), s = g.surfer, c = new Camera(), dist = o => Math.hypot(o.x - s.x, o.z - s.z); for (let i = 0; i < 300; i++) c.update(s, g.wave, UP, 1 / 60, { swing: 1, react }); const a = dist(c.update(s, g.wave, UP, 1 / 60, { swing: 1, react })); c.hit(1); let b = a; for (let i = 0; i < 20; i++) b = Math.min(b, dist(c.update(s, g.wave, UP, 1 / 60, { swing: 1, react }))); return a - b; };
   assert.ok(run(1) > .5); assert.ok(Math.abs(run(0)) < .05); });
 
+test('camera: upright the surfer never sinks behind the thumb buttons, on any wave, either way, on short and tall phones', async () => { const { pads } = await import('../src/ui/input.js');
+  for (const h of [510, 584, 640]) { const v = { w: 300, h, tall: 1 }, B = pads(300, h), top = B.a.y - B.a.r; for (const k of KINDS) for (const dir of [1, -1]) await film(k, dir, v, { swing: 1, react: 1 }, ({ s, t, at, o }) => { if (t < 1) return; const feet = at.y * h + 135 / Math.tan(o.fov / 2) / at.w * .9; assert.ok(feet < top + 3, `${k} ${s.state}: feet at ${feet | 0}, buttons from ${top | 0}`); }, 20); } });
+test('camera: upright a barrel exit opens the view and calls daylight once, at the moment the surfer comes out', async () => { const { Camera } = await import('../src/render/camera.js');
+  const g = new Game(defaults(), rng(3)), s = { mode: 'ride', state: S.BARREL, riding: true, x: 0, y: 1.5, z: 1, heading: 0, speed: 7, tube: 1, t: 1, flow: { v: 0 } }, c = new Camera(), run = (n, set) => { let day = 0; Object.assign(s, set); for (let i = 0; i < n; i++) { if (s.covered) s.tubeTime += 1 / 60; c.update(s, g.wave, UP, 1 / 60, { swing: 1, react: 1 }); day += c.daylight; } return day; };
+  assert.equal(run(120, { covered: true, tubeTime: 0, age: 1.5 }), 0); const deep = c.q.d, yaw = c.q.yaw; assert.equal(run(1, { covered: false, age: .4 }), 1, 'on the very frame'); assert.equal(run(45, {}), 0); assert.ok(c.q.d > deep + 2.5, 'backs off'); assert.ok(c.q.yaw < yaw - .3, 'turns toward the way out');
+  assert.equal(run(20, { covered: true, tubeTime: 0, age: .6 }) + run(20, { covered: false, age: .4 }), 0, 'a brush with the lip is not a barrel'); });
+
 // ---- the upright layout ---------------------------------------------------------------------------
 const { Hud } = await import('../src/ui/hud.js');
 function hudRig(W, H, kind, inset = 0) {

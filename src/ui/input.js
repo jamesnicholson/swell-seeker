@@ -3,6 +3,8 @@
 const R = 26, FLICK = .28; // stick radius in game pixels; seconds that still count as a tap or a swipe
 // Screen offset from the centre of the stage -> offset on the stage, which may be turned a quarter clockwise.
 export const unturn = (dx, dy, turned) => turned ? [dy, -dx] : [dx, dy];
+// The two thumb buttons for a stage of this size. Upright they are bigger and sit higher; the camera keeps the surfer above them.
+export function pads(w, h) { const up = h > w ? Math.min(70, h * .1) : 0; return up ? { a: { x: w - 36, y: h - 68 - up, r: 26 }, b: { x: w - 94, y: h - 40 - up, r: 23 } } : { a: { x: w - 34, y: h - 66, r: 22 }, b: { x: w - 84, y: h - 36, r: 22 } }; }
 export class Input {
   constructor(el, r) {
     this.keys = {}; this.stick = null; this.btn = { a: new Set(), b: new Set() }; this.r = r; this.el = el; this.touch = matchMedia('(pointer: coarse)').matches; this.onTap = () => false; this.any = false; this.q = {}; this.flick = null;
@@ -34,7 +36,7 @@ export class Input {
       else if (mode === 'air') this.grabUntil = now + 450; else this.q.a = 1; } } // tap: paddle, pop up, pump, or grab in the air
     this.btn.a.delete(id); this.btn.b.delete(id);
   }
-  layout() { const { w, h } = this.r, up = h > w ? Math.min(70, h * .1) : 0; return up ? { a: { x: w - 36, y: h - 68 - up, r: 26 }, b: { x: w - 94, y: h - 40 - up, r: 23 } } : { a: { x: w - 34, y: h - 66, r: 22 }, b: { x: w - 84, y: h - 36, r: 22 } }; }
+  layout() { return pads(this.r.w, this.r.h); }
   read(dir) { const k = this.keys, s = this.stick; let x = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0), y = (k.ArrowUp || k.KeyW ? 1 : 0) - (k.ArrowDown || k.KeyS ? 1 : 0); if (s && s.far > .15) { x = s.x; y = s.y; this.flick = null; } else if (this.flick) { if (performance.now() < this.flick.until) { x = this.flick.x; y = this.flick.y; } else this.flick = null; }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     const o = { x: x * dir, y, a: !!(k.KeyJ || k.Space || this.btn.a.size), b: !!(k.KeyK || k.ShiftLeft || k.ShiftRight || this.btn.b.size || performance.now() < this.grabUntil), aP: !!this.q.a, bP: !!this.q.b }; this.q = {}; return o; }

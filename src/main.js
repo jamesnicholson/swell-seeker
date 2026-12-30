@@ -45,8 +45,9 @@ class App {
       if (e.type === 'land') { fx.burst(s.x, s.y, s.z, 26, 3.6); this.shake = .8; this.audio.splash(.4); }
       if (e.type === 'launch') fx.burst(s.x, s.y, s.z, 22, 3.4, { dy: 2 });
       if (e.type === 'wipe') { fx.burst(s.x, s.y + .2, s.z, 90, 5.5, { set: undefined }); for (let i = 0; i < 26; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = 1.6; this.audio.splash(.9); }
-      if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2); if (e.type === 'barrelOut') { fx.spit(w, s.x - 5); this.flash = .35; this.audio.splash(.6); } if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
+      if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2);  if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
       if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); this.buzz(20); } }
+    if (this.eye.daylight) { if (this.hud.msg?.t.startsWith('SPIT COMING')) this.hud.msg = null; fx.spit(w, s.x - 4); this.flash = .22; this.shake = .5; this.audio.splash(.7); this.buzz(18); } // out of the barrel: right as it happens, not when it is scored
     s.events.length = 0;
     if (s.riding || s.mode === 'floater') { const k = this.sprayK || 0, sg = Math.sign(s.omega || 0), h = s.heading, up = Math.sin(h - sg * 1.3), al = Math.cos(h - sg * 1.3);
       const c = this.actor.con;
