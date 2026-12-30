@@ -12,15 +12,16 @@ const TURNS = { thrown: { over: 2.5, tilt: .5, by: .8, into: .54 }, slip: { over
 const CLIMB = 1.75; // seconds from head up to belly on the board
 export class Fall {
   constructor() { this.on = false; this.climb = 1; this.over = this.tilt = this.at = this.free = 0; this.wet = this.fromX = 0; this.into = .5; this.hit = false; }
-  start(s, hips) { this.on = true; this.kind = how(s.cause || ''); this.into = TURNS[this.kind].into; this.climb = 0; this.wet = 0; this.from = this.at = hips[1]; this.fromX = hips[0]; this.over = this.tilt = this.free = 0; const n = s.stats?.wipeouts || 0; this.odd = Math.sin(n * 12.9); this.left0 = s.left0 || [0, 0]; } // no two quite alike
+  start(s, hips) { this.on = true; this.kind = how(s.cause || ''); this.slam = s.slam || 0; this.loft = s.loft || 0; this.into = TURNS[this.kind].into + this.loft; this.climb = 0; this.wet = 0; this.from = this.at = hips[1]; this.fromX = hips[0]; this.over = this.tilt = this.free = 0; const n = s.stats?.wipeouts || 0; this.odd = Math.sin(n * 12.9); this.left0 = s.left0 || [0, 0]; } // no two quite alike
   get busy() { return this.on || this.climb < 1; }
   step(s, dt, hips) {
     this.hit = false;
     if (s.state === S.WIPE) {
-      if (!this.on || s.t < this.last) this.start(s, hips); this.last = s.t; const T = TURNS[this.kind], t = s.t, k = smooth(0, T.by, t + .04), v = 1 + .16 * this.odd;
-      if (!this.wet && (t > T.into || s.wet && t > .4)) { this.wet = t; this.hit = true; }
-      const under = t > 1.15; this.free = under ? 0 : smooth(0, .3, t); this.over = under ? 0 : T.over * k * v + (this.wet ? (t - this.wet) * 2.2 * Math.sign(T.over) : 0); this.tilt = under ? 0 : T.tilt * k * (2 - v); this.left = 1 - smooth(0, .6, t);
-      const up = smooth(1.72, 2.12, t); this.at = under ? lerp(-1.7, -.6, up) : this.wet ? damp(this.at, -1.5, 7, dt) : lerp(this.from, .12, smooth(.12, .62, t)); return; }
+      if (!this.on || s.t < this.last) this.start(s, hips); this.last = s.t; const T = TURNS[this.kind], t = s.t, G = this.loft, k = smooth(0, T.by + G, t + .04), v = 1 + .16 * this.odd;
+      if (!this.wet && (t > this.into || s.wet && t > .4 + G)) { this.wet = t; this.hit = true; }
+      const under = t > 1.15 + G, flip = this.kind === 'thrown' && this.slam > .6 || this.kind === 'slap' && this.slam > .72 ? 6.283 * Math.sign(T.over) * smooth(.06, this.into + .1, t) : 0; // hard enough and they go right round again
+      this.free = under ? 0 : smooth(0, .3, t); this.over = under ? 0 : T.over * k * v + flip + (this.wet ? (t - this.wet) * 2.2 * Math.sign(T.over) : 0); this.tilt = under ? 0 : T.tilt * k * (2 - v); this.left = 1 - smooth(0, .6, t);
+      const up = smooth(1.72 + G, 2.12 + G, t); this.at = under ? lerp(-1.7, -.6, up) : this.wet ? damp(this.at, -1.5, 7, dt) : lerp(this.from, .12, smooth(.12, .62 + G, t)) + (this.kind === 'rolled' ? 0 : 1.9 * this.slam * this.slam * Math.sin(Math.PI * Math.min(1, t / this.into))); return; }
     if (this.on) { this.on = false; this.over = this.tilt = this.free = this.left = 0; this.climb = s.state === S.RECOVER ? 0 : 1; }
     if (this.climb < 1) this.climb = s.state === S.CATCH || s.riding ? 1 : Math.min(1, this.climb + dt / CLIMB * (s.state === S.PADDLE ? 1.8 : 1)); // in a hurry if you ask for it
   }
@@ -38,13 +39,14 @@ export class Fall {
       slip: frame([0, y, 0], [-.12, 1, -.1], [.16, 1, .12], [.44, .2, .16], [-.42, .26, .1], [.44, -.44, .3], [-.16, -.62, .34]), // sat down on nothing: arms wide, feet in the air
       slap: frame([0, y, 0], [.06, 1, .08], [-.02, 1, -.12], [.46, .16, .14], [-.4, .3, .1], [.32, -.68, -.06], [-.36, -.66, -.14]), // flat out like a starfish
       rolled: frame([0, y, 0], [.3, 1, .3], [.5, .8, .5], [.1, .3, .32], [.2, .3, .2], [.42, -.3, .3], [.2, -.4, .36]) }[k];
+    { const E = this.slam * smooth(.1, .3, t) * (this.wet ? .3 : 1); for (const [i, r, p] of [[3, 13, 0], [4, 12, 2.1], [5, 9, .7], [6, 10, 3.3]]) { open[i] = add(open[i], [.2 * n(t * r + p), .2 * Math.cos(t * r + p), .12 * n(t * r * .8 + p)], E); } } // arms and legs going everywhere
     const ball = frame([0, y, 0], [.25, .8, .5], [.2, .6, .75], [-.02, .34, .3], [.22, .34, .26], [.28, -.3, .42], [.12, -.34, .46]); // knees up, arms round the head
-    let q = k === 'rolled' ? open : blend(save, open, smooth(.14, .4, t)); q = blend(q, ball, k === 'rolled' ? smooth(.1, .5, t) : k === 'thrown' ? smooth(.42, .75, t) : this.wet ? smooth(0, .3, t - this.wet) : 0);
+    let q = k === 'rolled' ? open : blend(save, open, smooth(.14, .4, t)); q = blend(q, ball, k === 'rolled' ? smooth(.1, .5, t) : k === 'thrown' ? smooth(.42 + this.loft, .75 + this.loft, t) : this.wet ? smooth(0, .3, t - this.wet) : 0);
     const down = smooth(.12, .4, t); Object.assign(w, { turn, look: unit([.8, -.7 * down, .5 * (k === 'slip' ? c * -1 : 1) * down]), elbow: lerp(-1, .6, smooth(.4, .7, t)), toe: 0, roll: .1 * n(a * .7), tip: 0, yaw: 0, pitch: 0, sink: 0, wade: 0, lift: 0 }); return this.bones(q, turn);
   }
   // In the water beside the board, on the sea side of it so we see their face. u = 0 head just up, 1 = lying across the deck
   water(s, time, sea, w) {
-    const c = Math.sign(sea[2] || -1), u = s.state === S.WIPE ? 0 : this.climb, sec = u * CLIMB, sin = Math.sin, up = s.state === S.WIPE ? 1 - smooth(1.9, 2.15, s.t) : 0, a = time * 5.2, bob = .025 * sin(time * 2.6);
+    const c = Math.sign(sea[2] || -1), u = s.state === S.WIPE ? 0 : this.climb, sec = u * CLIMB, sin = Math.sin, up = s.state === S.WIPE ? 1 - smooth(1.9 + (s.loft || 0), 2.15 + (s.loft || 0), s.t) : 0, a = time * 5.2, bob = .025 * sin(time * 2.6);
     const at = (x, y, z) => [x, y, z * c], pair = (x, d, y, zF, zB) => [at(x - c * d, y, c > 0 ? zF : zB), at(x + c * d, y, c > 0 ? zB : zF)]; // facing the board, the front shoulder is toward the tail on one side and the nose on the other
     const key = (hip, ch, hd, hands, f1, f2) => [hip, ch, hd, ...hands, f1, f2], egg = o => at(.17 * Math.sign(o - 1) + .13 * sin(a + o), -1.36 + .08 * Math.cos(a + o), .66 + .14 * Math.cos(a + o));
     const tread = key(at(-.02, -.58 + bob, .62), at(0, -.14 + bob, .58), at(.02, .16 + bob, .55), [at(-c * (.42 + .1 * sin(a * .7)), -.1 + .03 * Math.cos(a), .42 + .1 * Math.cos(a * .7)), at(c * (.42 + .1 * sin(a * .7 + 1)), -.1 + .03 * sin(a), .42 + .1 * sin(a * .7))], egg(0), egg(2.4)); // sculling, legs going round

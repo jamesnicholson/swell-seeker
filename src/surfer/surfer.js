@@ -1,6 +1,7 @@
 // Surfer state machine and movement. No rendering, no DOM: tests drive it directly.
 // While riding, position is x along the wave and f, the fraction of the way up the face (0 trough, 1 under the lip).
 import { clamp, lerp, smooth, damp, wrap } from '../config.js';
+import { how } from './fall.js';
 import { Goal } from './goal.js'; import { Flow } from './flow.js';
 import { R_TIP, R_CREST } from '../wave/profile.js';
 import { Combo, TRICKS, nameAir } from './tricks.js';
@@ -22,7 +23,7 @@ export class Surfer {
     this.cfg = cfg; this.wave = wave; this.combo = new Combo(); this.events = []; this.p = {}; this.col = wave.col;
     this.x = 0; this.wz = 0; this.z = 0; this.y = 0; this.vx = 0; this.vz = 0; this.vy = 0; this.f = 0; this.speed = 0; this.heading = SIT; this.lean = 0; this.slope = 0; this.omega = 0;
     this.balance = 1; this.tube = 0; this.tubeTime = 0; this.t = 0; this.stroke = 0; this.momentum = 0; this.spin = 0; this.flip = 0; this.grab = null; this.rideTime = 0; this.crouch = 0; this.pump = 0; this.cause = '';
-    this.duck = 0; this.board = null; this.nose = 0; this.noseT = 0; this.goal = new Goal(this); this.flow = new Flow(this); this.load = 0; this.whip = 0; this.spit = null; this.hand = 0; this.stats = { waves: 0, barrels: 0, bestBarrel: 0, airs: 0, wipeouts: 0 }; this.set(S.FLOAT);
+    this.duck = 0; this.board = null; this.slam = this.loft = 0; this.nose = 0; this.noseT = 0; this.goal = new Goal(this); this.flow = new Flow(this); this.load = 0; this.whip = 0; this.spit = null; this.hand = 0; this.stats = { waves: 0, barrels: 0, bestBarrel: 0, airs: 0, wipeouts: 0 }; this.set(S.FLOAT);
   }
   set(s) { if (s !== this.state) { this.state = s; this.t = 0; } }
   emit(type, d = {}) { this.events.push({ type, ...d }); }
@@ -55,7 +56,7 @@ export class Surfer {
     if (going) { this.set(S.PADDLE); this.stroke += dt * (5 + 4 * this.momentum + 5 * Math.min(1, this.power * 2)); } else if (this.t > .3) { this.set(S.FLOAT); if (!this.turning) this.heading += wrap(SIT - this.heading) * (1 - Math.exp(-1.3 * dt)); }
     const v = Math.min(this.momentum * 3.5 * P, this.turning ? w.speed * .47 : 99); this.vx = Math.cos(this.heading) * v; this.vz = -Math.sin(this.heading) * v; this.speed = v;
     if (this.vz < 0 && !this.passed) this.vz *= smooth(-5, -.5, this.wz - w.breakZ);  // the lineup holds you: paddling further out only meets the wave before it stands up
-    this.x += this.vx * dt; this.wz += this.vz * dt; this.z = this.wz - w.z; { const y = w.surfaceY(c, this.z); this.y = this.passed ? this.y + clamp(y - this.y, -LIFT * dt, LIFT * dt) : y; } if (this.passed) this.ease(dt); else this.drop = null;
+    this.x += this.vx * dt; this.wz += this.vz * dt; this.z = this.wz - w.z; { const y = this.letGo && !this.passed ? w.floorY(c, this.z, this.y) : w.surfaceY(c, this.z); /* diving under it: stay below the lip, not on top of it */ this.y = this.passed || this.letGo ? this.y + clamp(y - this.y, -LIFT * dt, LIFT * dt) : y; } if (this.passed) this.ease(dt); else this.drop = null;
     const slope = clamp((w.surfaceY(c, this.z - .3) - w.surfaceY(c, this.z + .3)) / .6, -1.2, 1.2); this.pitchTo = gliding ? .15 : slope;
     if (inp.bP && this.duck <= 0) { this.duck = 1.1; this.emit('duck'); }
     // how hard you must be paddling for the wave to pick you up: a steep wave takes anyone, a fat shoulder almost nobody
@@ -123,6 +124,7 @@ export class Surfer {
     if (this.f < .3 && this.omega > 1 && this.speed > 5) acc += 5 * K.speed;                          // driving off the bottom
     if (w.segs.length && !hollow && c.age > 1.1 && (inp.x > .5 || auto) && along > .5) acc += Math.max(0, Math.min(w.cfg.wave.peelSpeed, w.peelAt(this.x)) * (this.driveT > 0 ? 1.45 : 1.22) - this.speed) * 1.8; // whitewater shoves you along: point down the line, pump, and you can beat it back to the face
     this.stall = inp.b && !hang; if (hang) { acc = (w.peelAt(this.x) * (1 + .1 * clamp(c.age + .6, -1, 1)) / Math.max(.6, along) - this.speed) * 1.5; this.hang(dt, c); } else { if (this.noseT) this.hopOff(); } if (this.stall) acc -= (2.2 + this.speed * .55) * (inp.y > .35 && !this.covered ? .35 : 1); // stall and climb: enough left to get over the back
+    if (this.warned && inp.y > .35 && up > .5) acc += Math.max(0, 5.2 - this.speed) * 6; // it is shutting down and you are doing as you were told: always enough to make it over
     this.pump = Math.max(0, this.pump - dt); this.driveT = Math.max(0, (this.driveT || 0) - dt); this.crouch = damp(this.crouch, inp.b || this.covered || this.load > .15 ? 1 : clamp(Math.abs(this.lean) * .8 + (this.pump > .16 ? .7 : 0), 0, 1), 11, dt);
     if (inp.aP && this.pump <= 0) { this.pump = .34; this.driveT = .75; const good = sinS * (this.covered ? .8 : 1); this.speed += (.5 + 1.0 * good) * K.speed * (F.pump || 1) * (this.speed > 11 * K.speed ? .25 : 1); this.emit('pump', { good }); }
     if (this.flow.v) acc += this.flow.v * 1.15 * this.flow.on * smooth(-3.4, -1.6, c.age) * Math.max(0, along); // in the zone the board just goes
@@ -239,16 +241,17 @@ export class Surfer {
   exit(clean) { if (this.covered) { this.duck = .8; this.emit('duck'); } /* out of a shutting tube: punch through the back */ this.barrelOut(); this.hopOff(); this.drop = null; if (clean) this.score('kickout'); const s = this.combo.bank(); this.ended(clean); this.emit('exit', { clean, pts: s }); const z = Math.min(this.z, -.3); this.from(this.y, z, .45); this.wz = this.wave.z + z; this.momentum = .3; this.heading = Math.PI / 2; this.tubeTime = 0; this.covered = false; this.lean = 0; this.passed = true; this.set(S.FLOAT); }
   ended(clean) { const pts = Math.round(this.combo.total - this.goal.t0); this.goal.run.pts = pts; this.goal.update(); this.emit('ride', { pts, clean, stars: this.goal.stars }); this.load = 0; this.loading = false; this.flow.reset(); }
   wipe(cause) {
-    this.cause = cause; this.drop = null; this.nose = this.noseT = 0; this.stats.wipeouts++; const s = this.combo.bank(.5); if (this.mode !== 'water') this.ended(false); this.emit('wipe', { cause, pts: s }); this.wz = this.wave.z + this.z; this.tubeTime = 0; this.covered = false; this.grab = null;
-    const v = this.mode === 'water' ? 1 : this.speed; this.vy = 2.5; this.vx = Math.cos(this.heading) * v * .5; this.wet = false; this.left0 = [wrap(this.spin || 0), wrap(this.flip || 0)]; /* what is left of the spin, for the body to unwind */ this.spin = this.flip = 0; this.board = { x: this.x, y: this.y, z: this.z, vx: this.vx * 1.3 + 1, vy: 5.5, vz: 1.5, r: 0, vr: 7 + Math.random() * 5 }; this.set(S.WIPE);
+    this.cause = cause; const kind = how(cause), hit = { thrown: .52, slap: .42, rolled: .4, slip: .16 }[kind]; this.slam = clamp(hit + .22 * (this.wave.sample(this.x).H - 3) / 4 + (this.mode === 'water' ? 0 : .28 * this.speed / 12), .1, 1); this.loft = kind === 'rolled' ? 0 : .34 * this.slam; /* how hard, and how much longer they are in the air */ this.drop = null; this.nose = this.noseT = 0; this.stats.wipeouts++; const s = this.combo.bank(.5); if (this.mode !== 'water') this.ended(false); this.emit('wipe', { cause, pts: s, slam: this.slam }); this.wz = this.wave.z + this.z; this.tubeTime = 0; this.covered = false; this.grab = null;
+    const v = this.mode === 'water' ? 1 : this.speed; this.vy = 2.5; this.vx = Math.cos(this.heading) * v * .5; this.wet = false; this.left0 = [wrap(this.spin || 0), wrap(this.flip || 0)]; /* what is left of the spin, for the body to unwind */ this.spin = this.flip = 0; this.board = { x: this.x, y: this.y, z: this.z, vx: this.vx * 1.3 + 1, vy: 5 + 4 * this.slam, vz: 1.5, r: 0, vr: 7 + Math.random() * 5 }; this.set(S.WIPE);
   }
   fall(o, c, dt) { o.vy -= 9 * dt; o.y += o.vy * dt; const y = this.wave.floorY(c, o.z, o.y); if (o.y < y) { o.y = Math.min(y, o.y + (LIFT - o.vy) * dt); o.vy = Math.max(0, -o.vy * .35); o.wet = true; } }
-  get under() { return this.state === S.WIPE && this.t > 1 && this.t < 1.9; }
+  get under() { return this.state === S.WIPE && this.t > 1 + this.loft && this.t < 1.9 + this.loft; }
   tumble(dt, inp, c) {
-    if (this.t < .9) this.wz += this.wave.speed * dt; this.z = this.wz - this.wave.z; // dragged along, then left behind
+    if (this.t < .9 + this.loft) this.wz += this.wave.speed * dt; this.z = this.wz - this.wave.z; // dragged along, then left behind
+    if (this.under) this.heading = SIT; // out of sight: come up already facing the right way
     this.vx *= Math.exp(-1.2 * dt); this.x += this.vx * dt; this.fall(this, c, dt); this.speed = Math.abs(this.vx);
     const b = this.board; b.x += b.vx * dt; b.vx *= Math.exp(-.8 * dt); b.z = this.z + Math.sin(Math.min(1, b.r * .05)) * 1.2; b.r += b.vr * dt; if (b.wet) b.vr *= Math.exp(-3 * dt); this.fall(b, c, dt);
-    if (this.t > 2 && this.z < -2.5 || this.t > 4) { this.set(S.RECOVER); this.emit('surface'); this.passed = true; }
+    if (this.t > 2 + this.loft && this.z < -2.5 || this.t > 4 + this.loft) { this.set(S.RECOVER); this.emit('surface'); this.passed = true; }
   }
   recover(dt, inp, c) { // the leash brings the board back
     this.z = this.wz - this.wave.z; { const y = this.wave.surfaceY(c, this.z); this.y += clamp(y - this.y, -LIFT * dt, LIFT * dt); } const b = this.board, k = 1 - Math.exp(-4 * dt);

@@ -23,7 +23,7 @@ export class Pose {
   constructor() { this.stance = new Stance(); this.afloat = new Afloat(); this.fall = new Fall(); this.grab = new Grab(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, look: [1, 0, 0], wade: 1 }; }
   target(s, time, sea) {
     const st = s.state, w = this.w, at = footing(s.wave?.kind?.board), off = at.mid - MID, ff = [at.front, FF[1], FF[2]], fb = [at.back, FB[1], FB[2]], c = Math.min(1, s.crouch), set = (turn, look = [1, .02, .12], elbow = -1) => Object.assign(w, { turn, look, elbow, toe: 0, roll: 0, tip: 0, yaw: 0, pitch: 0, sink: 0, wade: 0, lift: 0 });
-    if (this.fall.busy) { const F = this.fall; if (F.on && s.t <= 1.15) return F.air(s, sea, w); const q = F.water(s, time, sea, w), k = smooth(.84, 1, F.climb); if (!k) return q; // off the board, or climbing back on
+    if (this.fall.busy) { const F = this.fall; if (F.on && s.t <= 1.15 + (s.loft || 0)) return F.air(s, sea, w); const q = F.water(s, time, sea, w), k = smooth(.84, 1, F.climb); if (!k) return q; // off the board, or climbing back on
       const a = { ...w }, Q = this.afloat.pose(s, time, sea, w); for (const n of ['turn', 'elbow', 'toe', 'roll', 'pitch', 'sink', 'tip', 'yaw']) w[n] = lerp(a[n], w[n], k); w.look = w.look.map((v, i) => lerp(a.look[i], v, k)); return F.bones(mix(q, Q, k), w.turn); }
     switch (st) {
       case S.FLOAT: if (s.passed && s.drop) { set(.4, [.9, -.15, .2]); return slide(P.land, off); } return this.afloat.pose(s, time, sea, w);

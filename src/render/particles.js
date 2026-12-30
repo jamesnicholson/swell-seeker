@@ -6,6 +6,10 @@ export class Particles {
   add(o) { if (this.p.length < MAX) this.p.push(Object.assign({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1, size: .1, kind: 0, g: 9, drag: .4, grow: 0, seed: Math.random(), bias: 1 }, o)); }
   rate(key, perSec, dt) { const a = (this.acc[key] || 0) + perSec * dt, n = Math.floor(a); this.acc[key] = a - n; return n; }
   burst(x, y, z, n, v, o = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.random() * v; this.add({ x, y, z, vx: Math.cos(a) * r + (o.dx || 0), vz: Math.sin(a) * r * .7 + (o.dz || 0), vy: Math.random() * v * 1.3 + (o.dy || 0), life: .5 + Math.random() * .7, size: .05 + Math.random() * .1, ...o.set }); } }
+  crash(x, y, z, k, dir = 1) { // a body going in hard: a crown thrown outward, a column up the middle, mist hanging after it
+    const R = Math.random, T = 6.2832; for (let i = 0; i < 230 * k; i++) { const a = R() * T, v = (2.2 + 3.4 * R()) * (.55 + .7 * k); this.add({ x: x + Math.cos(a) * .4, y: y + .05, z: z + Math.sin(a) * .3, vx: Math.cos(a) * v, vz: Math.sin(a) * v * .8, vy: (3.2 + 4.2 * R()) * (.5 + .65 * k), size: .04 + R() * R() * .30, life: .7 + R() * .8, g: 9, drag: .5, bias: 2 }); }
+    for (let i = 0; i < 170 * k; i++) { const f = R(); this.add({ x: x + (R() - .5) * .7, y: y + .1, z: z + (R() - .5) * .5, vx: (R() - .5) * 2 + dir * .8, vz: (R() - .5) * 1.6, vy: (4 + 9.5 * f) * (.45 + .65 * k), size: .05 + (1 - f) * R() * .42, life: .9 + R() * .9, g: 9.5, drag: .35, bias: 2 }); }
+    for (let i = 0; i < 34 * k; i++) this.add({ x: x + (R() - .5) * 2.6, y: y + .3 + R() * 1.6, z: z + (R() - .5), vx: (R() - .5) * 4.4, vy: .8 + R() * 3.4, vz: R() * 1.2, size: .16 + R() * R() * .62, life: .7 + R() * .9, g: .8, drag: 1.6, kind: 1, grow: 1.4 }); }
   emitWave(w, cx, dt, tall = 0) { // lip impact, rolling whitewater, spindrift, barrel spit
     const amt = w.cfg.wave.whitewater, m = {}, R = Math.random, cl = w.prof.closeAge, H = w.cfg.wave.height;
     for (let n = this.rate('fall', 800 * amt, dt); n--;) { const x = cx - 45 + R() * 62, a = w.ageAt(x), h = w.hollowAt(x);

@@ -29,7 +29,7 @@ export class Camera {
     // Upright: come in close and low, so the wave fills the height instead of sky and flat water.
     if (tall > 0) { let u;
       if (wet || m === 'tumble' && s.z < -1) u = { ...t, yaw: .30, d: 12.4 - far, h: 1.0 + .84 * H * passing + 1.5 * far, pitch: .02 - .24 * passing - .17 * far };
-      else if (m === 'tumble') u = { ...t, d: 14.5 * big };
+      else if (m === 'tumble') { const sl = (s.slam || 0) * (1 - smooth(.5, 1.1, s.t - (s.loft || 0))); u = { ...t, d: lerp(14.5 * big, 9.5 * Math.sqrt(big), sl), y: lerp(t.y, s.y + 1.2, .7 * sl), h: lerp(t.h, .6, sl), pitch: lerp(t.pitch, .02, sl), yaw: t.yaw + .16 * sl }; } // in close and low for the flight, then back to see the mess
       else { const air = m === 'air' ? 1 : 0;
         u = { ...t, x: t.x - .3, y: lerp(H * lerp(.40, .32, grand), s.y, air ? .72 : .30), yaw: lerp(.74, lerp(.5, 1.05, smooth(.45, 1.1, s.age)), tube), d: lerp(11.2 * big * (1 - .16 * grand), lerp(8.8, 7.6, smooth(.45, 1.1, s.age)), tube) + air * 2.8, h: lerp(-.35, -.55, tube) - air * .6, pitch: lerp(.10 + .03 * grand, .16, tube) + air * .02 };
         const v = { x: s.x + 1.7, y: lerp(H * .3, s.y, .3 + .35 * air), yaw: -.55 * wide, d: 11.8 * big * (1 - .16 * grand) + air * 2.6, h: .9, pitch: .03 + .03 * grand, fov: .66 }; for (const k in v) u[k] = lerp(u[k], v[k], sw);

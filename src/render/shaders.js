@@ -9,6 +9,7 @@ uniform vec3 uW[12], uGlow, uFoamT, uAmb; uniform float uSunny, uBed, uRain, uHa
 const vec3 F[7]=vec3[7](vec3(44,98,138),vec3(78,136,170),vec3(118,172,196),vec3(162,206,218),vec3(204,231,234),vec3(236,248,244),vec3(255,255,255));
 vec3 water(float v,vec2 p){ return W[int(clamp(floor(v*12.+bayer(p)*.42),0.,11.))]/255.; }
 vec3 foam(float v,vec2 p){ float q=clamp(floor(v*7.+bayer(p)*.35),0.,6.); return mix(W[int(4.+q*.7)]/255.,F[int(q)]/255.,.45+.55*q/6.)*uFoamT; }
+#define WARM (min(vec3(255,238,196)*uGlow/255.,vec3(1.)))
 `;
 export const MESH_VS = `#version 300 es
 precision highp float;
@@ -67,6 +68,12 @@ void main(){
   v+=pow(1.-ndv,3.)*.16; v+=uChop*((chop-.5)*.34+(st2-.5)*.16-.04);
   // upright view faces the sun: light pours through the top of the wave, in shafts that follow the ribs
   float back=uSunny*uTall*pow(max(dot(-Vw,normalize(SUN*vec3(1.,.55,1.))),0.),5.)*(1.-outer)*smoothstep(.34,.95,hh)*smoothstep(-5.,-.6,age); v+=back*(.10+.34*smoothstep(.42,.72,st));
+  // --- the sun. It stands behind the wave, so it comes to us two ways: as a lane of glitter down the face beneath it, and through the water where the wave is thin
+  vec3 L=normalize(SUN); float under=dot(normalize(-Vw.xz),normalize(L.xz)), lane=smoothstep(.90,1.,under), wide=smoothstep(.45,1.,under), clear=uSunny*(1.-.75*smoothstep(.35,.9,uCover))*(1.-uRain);
+  float gx=texture(uNoise,vec2(shear*.34+.03,sf*.22+uT*.06)).g-texture(uNoise,vec2(shear*.34-.03,sf*.22+uT*.06)).g, gy=texture(uNoise,vec2(shear*.42-uT*.03,sf*.62+uT*.09)).r; // which way each little facet leans
+  float open_=(1.-outer)*(1.-smoothstep(.2,.9,age)*hol), spark=clear*open_*face*(gy*.76+abs(gx)*.42+.21*lane*lane+.04*wide+.05*smoothstep(.15,.6,hh)-.10*smoothstep(.7,1.,hh)-.02*uChop);
+  float ray=smoothstep(.50,.78,texture(uNoise,vec2(shear*.055-uT*.010,sf*.004+uT*.006)).r), glowIn=clear*open_*smoothstep(.46,1.,hh)*smoothstep(-6.,-1.2,age)*(.35+.65*wide)*(.45+.75*ray); // shafts through the upper wave
+  v+=.10*glowIn;
   // --- barrel interior
   float in_=smoothstep(5.,7.5,row)*(1.-smoothstep(13.,13.4,row))*smoothstep(.12,.75,age)*(1.-smoothstep(close-.1,close+.5,age))*hol;
   float deep=smoothstep(.2,close+.1,age);
@@ -75,7 +82,12 @@ void main(){
   float iv=mix(.40,.05,pow(deep,.7))+(rib-.45)*.5*mix(1.,.6,deep)+ceil_*(.42*(1.-deep)+.16)*smoothstep(.35,.8,rib+.15);
   iv+=uTube*(.05+.10*smoothstep(.62,.8,rib));
   v=mix(v,iv,in_);
+  // light bent by the surface dances in a net: on the lower face, and across the ceiling of the tube
+  float net=min(texture(uNoise,vec2(shear*.070+uT*.012,sf*.075+uT*.021)).b,texture(uNoise,vec2(shear*.083-uT*.015,sf*.066-uT*.013)).b), ca=smoothstep(.60,.80,net)*clear;
+  v+=ca*mix(.11*face*smoothstep(.75,.2,hh)*open_,.20*(1.-.8*deep)*(.4+.6*ceil_),in_);
   vec3 c=water(v,fc);
+  { float q=glowIn*(.55+.6*hh)+.9*thin*clear*(.4+.6*wide)+bayer(fc)*.20; if(q>.70) c=mix(c,WARM,.20); if(q>.98) c=mix(c,WARM,.36); } // the sun itself, through the thin of the lip
+  if(spark>.80) c=mix(c,WARM*W[9]/200.,.55); if(spark>.88) c=mix(W[10]/255.,WARM,.7); if(spark>.955) c=vec3(1.,.995,.95);
   float seaMix=1.-smoothstep(2.4,4.6,row)+smoothstep(18.6,20.4,row);
   if(seaMix>.5+(texture(uNoise,vec2(x*.03,sf*.16)).r-.5)*1.1) c=seaCol(vP,dist,fc);
   // --- foam
@@ -91,16 +103,24 @@ void main(){
   fa+=white*1.1*exp(-max(age-close-2.5,0.)*.26)*uWhite;
   fa+=smoothstep(.6,2.5,age)*smoothstep(17.,18.,row)*.62*exp(-max(age-close,0.)*.16)*uWhite;          // foam trailing out the back
   fa+=uChop*.17*smoothstep(4.,7.,row)*(1.-outer)*(.5+chop); // wind foam streaked down the face
-  fa*=uFoam; float thr=1.-fa;
+  fa*=uFoam;
+  // the broken part boils: big heaps rolling down and forward over small ones, holes opening and closing between them
+  float boil=max(white,land*(1.-in_)*(1.-smoothstep(4.6,5.6,row)))*exp(-max(age-close-1.6,0.)*.34), tum=uT*(.35+.25*hol), bs=sf*.085+tum*.16, bx=x*.075;
+  float b0=texture(uNoise,vec2(bx,bs)).a*.62+texture(uNoise,vec2(x*.19+.4,sf*.21+tum*.30)).a*.38, b1=texture(uNoise,vec2(bx+.008,bs+.022)).a*.62+texture(uNoise,vec2(x*.19+.418,sf*.21+tum*.30+.045)).a*.38, heap=(b0-b1), f0=texture(uNoise,vec2(x*.52,sf*.46+tum*.5)).a, f1=texture(uNoise,vec2(x*.52+.03,sf*.46+tum*.5+.07)).a; heap+=(f0-f1)*.26;
+  // behind it the foam comes apart: a sheet, then lace, then threads, stretching as it goes
+  float old=max(age-close-1.2,0.), pull=1.+.16*min(old,8.), hole=texture(uNoise,vec2(x*.052/pull+.2,sf*.060-uT*.008)).a; fa-=smoothstep(.3,3.,old)*(.10+.62*smoothstep(.44,.66,hole))*step(3.,row);
+  float thr=1.-fa;
   float pat=max(web,cloud*.95*step(.45,fa));
   float curtain=outer*step(row,16.6)*smoothstep(.1,.5,age)*(1.-white);
   if(curtain>.5) pat=st2*.55+texture(uNoise,vec2(x*.5,sf*.05)).r*.6;
   if(pat>thr){
     float fl=.34+.40*lam+(cloud-.5)*1.15+(grain-.5)*.5+min(pat-thr,.5)*.22;
     if(curtain>.5) fl=.34+min(pat-thr,.6)*.75+(st2-.5)*.6+.28*smoothstep(.3,1.,h);
+    fl=mix(fl,.66+max(heap*2.5,-.20)+(b0-.5)*.55+(f0-.5)*.24+.14*lam+.10*smoothstep(.2,1.,h),boil*(1.-curtain)); // heaps lit on top, blue in the hollows
     if(in_>.4) fl-=.35+.2*deep;
     c=foam(fl,fc);
-  } else if(pat>thr-.09&&fa>.1&&in_<.5) c=mix(c,W[9]/255.,.45);
+    float rim=clear*(fl+.35*boil*max(heap*4.,0.)+.22*wide*smoothstep(.5,1.,h)+bayer(fc)*.12); if(in_<.4&&rim>.98) c=mix(c,WARM,.55); // tops catch the sun
+  } else if(in_<.5&&fa>.08){ float air=smoothstep(.34,.02,thr-pat); if(air+bayer(fc)*.45>.62) c=mix(c,(W[8]*.6+W[9]*.4)/255.*mix(vec3(1.),uFoamT,.6),.42); if(air+bayer(fc)*.2>.9) c=mix(c,W[9]/255.,.45); } // full of bubbles just under the lace: pale and milky
   if(fa<.17&&pat>thr) c=mix(c,W[8]/255.,.45);
   // bright broken edge of the falling lip
   float edge=smoothstep(.95,.3,abs(row-13.2)+(st2-.5)*1.7+(grain-.5)*.8)*smoothstep(-.12,.15,age)*(1.-white)*hol;
@@ -184,7 +204,7 @@ void main(){ vec2 q=(floor(gl_PointCoord*vSz)+.5)/vSz*2.-1.;
   float n=texture(uNoise,q*.16+vB.z).a, r=length(q)+(n-.5)*1.1;
   if(r>1.-vB.y*.75) discard;
   if(vB.x>.5&&bayer(gl_FragCoord.xy)+.5>1.15-vB.y) discard;
-  float l=.80-q.y*.30+q.x*uDir*.12+(n-.5)*.75-vB.x*.05; o=vec4(foam(l,gl_FragCoord.xy),1.); }`;
+  float l=.80-q.y*.30+q.x*uDir*.12+(n-.5)*.75-vB.x*.05; vec3 c=foam(l,gl_FragCoord.xy); float e=uSunny*(1.-uRain)*(l*.6-q.y*.45+r*.25+bayer(gl_FragCoord.xy)*.15); if(e>.86) c=mix(c,WARM,.6); o=vec4(c,1.); }`; // the sun is behind it: edges glow
 export const TRK_VS = `#version 300 es
 precision highp float; layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform mat4 uVP; out vec4 vA;
 void main(){ gl_Position=uVP*vec4(a.xyz,1.); gl_Position.z-=gl_Position.w*.0012; vA=vec4(a.w,b.xyz); }`;
@@ -193,7 +213,10 @@ export const TRK_FS = HEAD + `in vec4 vA; out vec4 o;
 void main(){ vec2 fc=gl_FragCoord.xy; float a=vA.x, f=vA.y, k=vA.z, l=vA.w;
   float n=texture(uNoise,vec2(l*.11,a*.06+.3)).a, web=texture(uNoise,vec2(l*.17,a*.10+.7)).b, fine=texture(uNoise,vec2(l*.41,a*.22)).a, e=abs(a)+(n-.5)*.55;
   float fade=1.-f, edge=smoothstep(.34+.2*f,.86,e)*(1.-smoothstep(1.02,1.2,e)), fo=edge*(.24+.62*k)*pow(fade,.8)*(.55+.9*n)+k*.42*smoothstep(.16,.0,f)*step(.001,f)+.16*k*fade;
-  if(web*.6+fine*.5>1.-fo){ o=vec4(foam(.60+.5*fine+.12*fade-.45*uTube,fc),1.); return; }
+  float chev=texture(uNoise,vec2(l*.23-abs(a)*.20,abs(a)*.12+.5)).r; fo+=.20*k*fade*smoothstep(.52,.75,chev)*smoothstep(.15,.5,abs(a)); // feathers swept back off the rail
+  float bub=smoothstep(.30,.0,f)*(1.-smoothstep(.25,.75,e))*(.35+.65*k); fo+=.42*bub*smoothstep(.40,.62,fine); // churned white straight behind the fins
+  float hi=web*.6+fine*.5-(1.-fo); if(hi>0.){ float s=.56+.5*fine+.9*min(hi,.25)+.10*fade-.45*uTube; vec3 c=foam(s,fc); if(uSunny*(1.-uRain)*s>.98) c=mix(c,WARM,.5); o=vec4(c,1.); return; }
+  if(hi>-.10&&fade>.12+bayer(fc)*.2){ o=vec4((W[8]*.6+W[9]*.4)/255.,.55*(1.-uTube)); return; } // milky with air
   float g=(1.-smoothstep(.3,.75,e))*fade*fade; if(g>.12+bayer(fc)*.2){ o=vec4(W[4]*.8/255.,.45*g); return; }
   if(edge*fade>.35+bayer(fc)*.4){ o=vec4(W[8]/255.,.42*fade); return; } discard; }`;
 export const SPR_VS = `#version 300 es
@@ -202,8 +225,9 @@ export const SPR_FS = HEAD + `in vec2 v; out vec4 o; uniform sampler2D uTex; uni
 void main(){ vec4 c=texture(uTex,vec2(v.x,1.-v.y)); if(c.a<.5) discard;
   if(uGhost>.5){ if(bayer(gl_FragCoord.xy)>.18) discard; o=vec4(mix(c.rgb,W[2]/255.,.45),1.); return; }
   c.rgb=min(c.rgb*uAmb,1.); float d=uTube*.5; vec3 k=mix(c.rgb,c.rgb*vec3(.45,.85,.95)+vec3(0.,.05,.07),d); o=vec4(k,1.); }`;
-export const POST_FS = HEAD + `in vec2 v; out vec4 o; uniform float uFlash;
-void main(){ // rain in three depths: near drops long, fast and few
+export const POST_FS = HEAD + `in vec2 v; out vec4 o; uniform float uFlash, uLens;
+void main(){
+  if(uLens>.02) for(int i=0;i<2;i++){ float I=float(i), S=i==0?46.:27.; vec2 g=gl_FragCoord.xy/S; g.x+=I*.4; float cx=floor(g.x), h=fract(sin(cx*37.7+I*9.1)*4375.5); g.y+=(1.-uLens)*(.5+1.8*h); vec2 id=vec2(cx,floor(g.y)); float e=fract(sin(dot(id,vec2(12.9,78.2))+I)*43758.5), e2=fract(e*57.3); vec2 q=fract(g)-vec2(.3+.4*e,.3+.4*e2); q.y*=q.y>0.?.75:1.1; float R=(.08+.20*e2)*min(1.,uLens*1.6), l=length(q); if(e>.52&&l<R){ float rim=l/R; if(rim>.72||q.x*q.x+pow(q.y-R*.4,2.)<R*R*.05){ o=vec4(q.y<0.?W[10]/255.:W[6]/255.,.62); return; } o=vec4(W[8]/255.,.20); return; } } // water on the lens // rain in three depths: near drops long, fast and few
   if(uRain>.02) for(int i=0;i<3;i++){ float I=float(i), w=9.-2.5*I, L=(150.-34.*I), X=uDir*uCam.x+uOX, x=gl_FragCoord.x+gl_FragCoord.y*(.10+.26*uWind)+mod(X*(26.-8.*I)*uDir,4096.), y=gl_FragCoord.y+mod(uT*(620.-130.*I),65536.), col=floor(x/w), h=fract(sin(col*17.3+I*5.1)*4375.5), yy=y+h*997., sg=floor(yy/L), h2=fract(sin(col*7.7+sg*3.9+I)*9631.7);
     if(h2<uRain*(.26+.16*I)*(1.-uTube)&&mod(yy,L)<20.-5.*I&&mod(x,w)<1.){ o=vec4(W[10]/255.*mix(uAmb,vec3(1.),.4),.62-.15*I); return; } }
   float r=length(v*vec2(.95,1.05)); float k=smoothstep(.62,1.35,r)*uTube; 
