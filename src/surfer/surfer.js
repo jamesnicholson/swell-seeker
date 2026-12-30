@@ -238,15 +238,15 @@ export class Surfer {
   ended(clean) { const pts = Math.round(this.combo.total - this.goal.t0); this.goal.run.pts = pts; this.goal.update(); this.emit('ride', { pts, clean, stars: this.goal.stars }); this.load = 0; this.loading = false; this.flow.reset(); }
   wipe(cause) {
     this.cause = cause; this.drop = null; this.nose = this.noseT = 0; this.stats.wipeouts++; const s = this.combo.bank(.5); if (this.mode !== 'water') this.ended(false); this.emit('wipe', { cause, pts: s }); this.wz = this.wave.z + this.z; this.tubeTime = 0; this.covered = false; this.grab = null;
-    const v = this.mode === 'water' ? 1 : this.speed; this.vy = 2.5; this.vx = Math.cos(this.heading) * v * .5; this.roll = 0; this.spin = this.flip = 0; this.board = { x: this.x, y: this.y, z: this.z, vx: this.vx * 1.3 + 1, vy: 5.5, vz: 1.5, r: 0, vr: 7 + Math.random() * 5 }; this.set(S.WIPE);
+    const v = this.mode === 'water' ? 1 : this.speed; this.vy = 2.5; this.vx = Math.cos(this.heading) * v * .5; this.wet = false; this.left0 = [wrap(this.spin || 0), wrap(this.flip || 0)]; /* what is left of the spin, for the body to unwind */ this.spin = this.flip = 0; this.board = { x: this.x, y: this.y, z: this.z, vx: this.vx * 1.3 + 1, vy: 5.5, vz: 1.5, r: 0, vr: 7 + Math.random() * 5 }; this.set(S.WIPE);
   }
   fall(o, c, dt) { o.vy -= 9 * dt; o.y += o.vy * dt; const y = this.wave.floorY(c, o.z, o.y); if (o.y < y) { o.y = Math.min(y, o.y + (LIFT - o.vy) * dt); o.vy = Math.max(0, -o.vy * .35); o.wet = true; } }
   get under() { return this.state === S.WIPE && this.t > 1 && this.t < 1.9; }
   tumble(dt, inp, c) {
     if (this.t < .9) this.wz += this.wave.speed * dt; this.z = this.wz - this.wave.z; // dragged along, then left behind
-    this.vx *= Math.exp(-1.2 * dt); this.x += this.vx * dt; this.roll += dt * (this.t < 1 ? 9 : 0); this.fall(this, c, dt); this.speed = Math.abs(this.vx);
+    this.vx *= Math.exp(-1.2 * dt); this.x += this.vx * dt; this.fall(this, c, dt); this.speed = Math.abs(this.vx);
     const b = this.board; b.x += b.vx * dt; b.vx *= Math.exp(-.8 * dt); b.z = this.z + Math.sin(Math.min(1, b.r * .05)) * 1.2; b.r += b.vr * dt; if (b.wet) b.vr *= Math.exp(-3 * dt); this.fall(b, c, dt);
-    if (this.t > 2 && this.z < -2.5 || this.t > 4) { this.set(S.RECOVER); this.emit('surface'); this.roll = 0; this.passed = true; }
+    if (this.t > 2 && this.z < -2.5 || this.t > 4) { this.set(S.RECOVER); this.emit('surface'); this.passed = true; }
   }
   recover(dt, inp, c) { // the leash brings the board back
     this.z = this.wz - this.wave.z; { const y = this.wave.surfaceY(c, this.z); this.y += clamp(y - this.y, -LIFT * dt, LIFT * dt); } const b = this.board, k = 1 - Math.exp(-4 * dt);

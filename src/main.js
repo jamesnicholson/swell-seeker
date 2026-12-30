@@ -1,4 +1,4 @@
-import { defaults, WAVES, setWave, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js';
+import { defaults, WAVES, setWave, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js'; import { how } from './surfer/fall.js';
 import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Camera } from './render/camera.js'; import { Track } from './render/track.js'; import { Actor } from './render/actor.js';
 import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js';
 const $ = id => document.getElementById(id), KEY = 'swellseeker.tuning.v1', STARS = 'swellseeker.stars.v1', HEATS = 'swellseeker.heats.v1';
@@ -44,11 +44,14 @@ class App {
       if (e.type === 'pump') fx.burst(tx, ty, tz, 5, 1.6);
       if (e.type === 'land') { fx.burst(s.x, s.y, s.z, 26, 3.6); this.shake = .8; this.audio.splash(.4); }
       if (e.type === 'launch') fx.burst(s.x, s.y, s.z, 22, 3.4, { dy: 2 });
-      if (e.type === 'wipe') { fx.burst(s.x, s.y + .2, s.z, 90, 5.5, { set: undefined }); for (let i = 0; i < 26; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = 1.6; this.audio.splash(.9); }
+      if (e.type === 'wipe') { const big = ['thrown', 'rolled'].includes(how(e.cause)) ? 1 : .3; fx.burst(s.x, s.y + .2, s.z, 60 * big, 5.5, { set: undefined }); for (let i = 0; i < 18 * big; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = .5 + 1.1 * big; this.audio.splash(.25 + .65 * big); }
       if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2);  if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
       if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); this.buzz(20); } }
     if (this.eye.daylight) { if (this.hud.msg?.t.startsWith('SPIT COMING')) this.hud.msg = null; fx.spit(w, s.x - 4); this.flash = .22; this.shake = .5; this.audio.splash(.7); this.buzz(18); } // out of the barrel: right as it happens, not when it is scored
     s.events.length = 0;
+    { const F = this.actor.pose.fall; if (F.hit) { fx.burst(s.x, s.y + .1, s.z, 80, 4.2, { dy: 1.6 }); for (let i = 0; i < 12; i++) fx.add({ x: s.x + (R() - .5) * .9, y: s.y, z: s.z + (R() - .5) * .6, vx: (R() - .5) * 3, vy: 1.5 + R() * 3, vz: R() * 2, size: .15 + R() * .35, life: .4 + R() * .5, grow: .6 }); this.shake = Math.max(this.shake || 0, .8); this.audio.splash(.7); F.hit = false; } // the body going in
+      if (s.state === S.WIPE && s.t > 1.4) for (let n = fx.rate('boil', 26, dt); n--;) fx.burst(s.x + (R() - .5) * .9, s.y + .03, s.z + (R() - .5) * .5, 1, .5, { dy: .5, set: { size: .05 + R() * .09, life: .25 + R() * .3 } }); // bubbles, then a hand
+      if (F.busy && !F.on && F.climb > .46 && F.climb < .8) for (let n = fx.rate('kick', 55, dt); n--;) fx.burst(s.x - .3 + (R() - .5) * .5, s.y + .05, s.z - .9 + (R() - .5) * .3, 1, 1.3, { dy: 1 }); } // kicking up onto the board
     if (s.riding || s.mode === 'floater') { const k = this.sprayK || 0, sg = Math.sign(s.omega || 0), h = s.heading, up = Math.sin(h - sg * 1.3), al = Math.cos(h - sg * 1.3);
       const c = this.actor.con;
       if (c.on && c.f) { // a sheet peels off the whole buried rail and is thrown wide of the turn; in trim a fine wash runs off both sides

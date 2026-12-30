@@ -3,7 +3,7 @@
 // Extra channels: turn = how far the chest faces the nose (0 side-on stance, PI/2 square on), elbow = +1 up / -1 down,
 // pitch = nose lift, sink = metres the board sits below the surface, look = where the face points,
 // toe = 1 when the feet trail behind, roll = shoulders tipping side to side.
-import { S } from './surfer.js'; import { Stance } from './stance.js'; import { Afloat } from './afloat.js';
+import { S } from './surfer.js'; import { Stance } from './stance.js'; import { Afloat } from './afloat.js'; import { Fall } from './fall.js';
 import { clamp, lerp, smooth } from '../config.js';
 const J = ['pelvis', 'chest', 'head', 'handF', 'handB', 'footF', 'footB'];
 const W0 = [15, 14, 13, 10.5, 10.5, 17, 17], Z0 = [.72, .68, .62, .5, .5, .85, .85]; // spring rate and damping per joint
@@ -11,7 +11,6 @@ const FF = [.29, .08, -.04], FB = [-.47, .08, -.03]; // planted feet: front one 
 const P = {
   //        pelvis          chest            head             handF            handB            footF            footB
   sit:    [[-.24,.2,0],    [-.13,.63,0],    [.0,.93,0],      [.16,.27,-.2],   [.1,.28,.2],     [.2,-.38,-.36],  [.12,-.4,.36]],
-  cling:  [[-.06,-.34,.4], [.02,.08,.3],    [.08,.36,.24],   [.3,.12,-.1],    [-.22,.12,-.08], [.12,-.95,.62],  [-.2,-1,.52]],
   popup:  [[-.16,.5,-.04],  [.14,.68,.02],   [.38,.88,.04],   [.34,.1,-.2],    [.26,.1,.24],    FF,              FB],
   stand:  [[-.12,.6,-.15],  [.02,1.0,.05],   [.15,1.29,.12],  [.56,.8,.06],    [-.42,.8,.28],  FF,              FB],
   indy:   [[-.1,.4,-.12],  [.05,.74,.12],   [.2,1.0,.14],    [.66,1.08,.0],   [-.06,.08,.26],  FF, FB],
@@ -24,16 +23,16 @@ const P = {
 const mix = (a, b, t) => a.map((p, i) => p.map((v, k) => v + (b[i][k] - v) * t));
 const copy = p => p.map(v => [...v]);
 export class Pose {
-  constructor() { this.stance = new Stance(); this.afloat = new Afloat(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, look: [1, 0, 0], wade: 1 }; }
+  constructor() { this.stance = new Stance(); this.afloat = new Afloat(); this.fall = new Fall(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, look: [1, 0, 0], wade: 1 }; }
   target(s, time, sea) {
     const st = s.state, w = this.w, c = Math.min(1, s.crouch), set = (turn, look = [1, .02, .12], elbow = -1) => Object.assign(w, { turn, look, elbow, toe: 0, roll: 0, tip: 0, yaw: 0, pitch: 0, sink: 0, wade: 0, lift: 0 });
+    if (this.fall.busy) { const F = this.fall; if (F.on && s.t <= 1.15) return F.air(s, sea, w); const q = F.water(s, time, sea, w), k = smooth(.84, 1, F.climb); if (!k) return q; // off the board, or climbing back on
+      const a = { ...w }, Q = this.afloat.pose(s, time, sea, w); for (const n of ['turn', 'elbow', 'toe', 'roll', 'pitch', 'sink', 'tip', 'yaw']) w[n] = lerp(a[n], w[n], k); w.look = w.look.map((v, i) => lerp(a.look[i], v, k)); return F.bones(mix(q, Q, k), w.turn); }
     switch (st) {
       case S.FLOAT: if (s.passed && s.drop) { set(.4, [.9, -.15, .2]); return P.land; } return this.afloat.pose(s, time, sea, w);
       case S.PADDLE: case S.CATCH: { const q = this.afloat.pose(s, time, sea, w); if (st === S.CATCH) w.wade = 0; return q; }
-      case S.RECOVER: { if (s.t > .65) return this.afloat.pose(s, time, sea, w); const q = copy(P.cling); q[5][0] += .15 * Math.sin(time * 6); q[6][0] -= .15 * Math.sin(time * 6); Object.assign(w, { turn: .6, toe: 1, roll: 0, elbow: 1, pitch: .04, sink: .06, look: [.5, .25, -.8], wade: 1, lift: 0 }); return q; }
       case S.POPUP: if (s.t < .16) { set(1.2, [1, .05, 0]); return P.popup; } break; // hands down, feet under, then rise into the stance
       case S.AIR: case S.TRICK: set(s.grab === 'superman' ? 1.57 : .35, [.8, -.35, .3]); w.toe = s.grab === 'superman' ? 1 : 0; if (s.grab) return P[s.grab]; break;
-      case S.WIPE: { set(.3, [Math.cos(s.t * 9), 0, Math.sin(s.t * 9)], 1); const a = s.t * 17, n = Math.sin; return [[0,.5,0],[.12*n(a*.4),1,0],[.2*n(a*.4),1.3,0],[.5*n(a),1.45+.2*n(a*1.3),.35],[-.5*n(a*.8+1),1.4+.2*n(a),-.35],[.42*n(a*.9),-.2,.25],[-.45*n(a*.7+2),-.15,-.2]]; }
     }
     // on their feet: stance.js moves the body; walking to the nose is the one set piece on top of it
     const t = this.stance, B = t.B; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = w.tip = w.yaw = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; let q = t.build(s, B, FF, FB);
@@ -44,10 +43,11 @@ export class Pose {
   }
   update(s, dt, time, sea = [0, 0, -1], rip = 0, sky = null) {
     const feet = s.riding || s.mode === 'floater' || s.mode === 'air' && !s.grab || s.state === S.POPUP && s.t >= .16, st = this.stance; st.B = s.wave && s.wave.dir < 0 ? 1 : -1; if (feet && dt > 0) st.step(s, st.B, dt, time, rip); else if (!feet) st.on = 0; this.out.sky = feet ? sky : null; const quick = feet ? lerp(1, 2.1, smooth(0, .4, st.on)) : 1;
-    const wet = s.mode === 'water' || s.mode === 'recover' || s.state === S.CATCH; if (wet) { this.afloat.step(s, dt, time, sea, sky || [0, 1, 0]); this.out.sky = sky; } else this.afloat.lie = null;
-    const T = this.target(s, time, sea), wild = s.state === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', slow = s.state === S.FLOAT ? 1.25 : s.state === S.RECOVER ? .62 : 1; let left = Math.min(dt, .1);
+    this.fall.step(s, dt, this.j[0][1]); const climbing = this.fall.busy && !this.fall.on;
+    const wet = s.mode === 'water' || s.mode === 'recover' || s.state === S.CATCH; if (wet) { this.afloat.step(s, dt, time, sea, sky || [0, 1, 0]); this.out.sky = sky; if (climbing) this.afloat.lie = .62; } else this.afloat.lie = null; // they arrive on their belly, and sit up from there
+    const T = this.target(s, time, sea), wild = s.state === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', slow = s.state === S.FLOAT || s.state === S.RECOVER ? 1.25 : 1; let left = Math.min(dt, .1);
     while (left > 1e-6) { const h = Math.min(left, 1 / 120); left -= h; // damped springs, small fixed steps
-      for (let i = 0; i < 7; i++) { const w = W0[i] * quick * (i > 2 && i < 5 && quick > 1 ? 1.15 : 1) * (wild ? 1.8 : slow) * (s.state === S.PADDLE || s.state === S.CATCH ? (i === 3 || i === 4 ? 1.7 + 1.5 * Math.min(1, s.t * 3) : 1.7) : 1), z = Z0[i]; for (let a = 0; a < 3; a++) { const v = this.v[i]; v[a] += ((T[i][a] - this.j[i][a]) * w * w - 2 * z * w * v[a]) * h; this.j[i][a] += v[a] * h; } } }
+      for (let i = 0; i < 7; i++) { const w = W0[i] * quick * (i > 2 && i < 5 && quick > 1 ? 1.15 : 1) * (wild ? 1.5 : slow) * (climbing ? 1.25 : s.state === S.PADDLE || s.state === S.CATCH ? (i === 3 || i === 4 ? 1.7 + 1.5 * Math.min(1, s.t * 3) : 1.7) : 1), z = Z0[i]; for (let a = 0; a < 3; a++) { const v = this.v[i]; v[a] += ((T[i][a] - this.j[i][a]) * w * w - 2 * z * w * v[a]) * h; this.j[i][a] += v[a] * h; } } }
     // the legs soak up bumps: a sudden drop leaves the body high, a landing folds it down
     const o = this.out, vy = s.y; if (dt > 0) { const vel = (vy - (this.py ?? vy)) / dt, acc = clamp((vel - (this.pv ?? vel)) / dt, -40, 40); this.py = vy; this.pv = vel; if (s.riding) st.kick(clamp(acc, -25, 25) * dt * .3); else if (wet) this.afloat.kick(clamp(acc, -12, 12) * dt * .5); }
     const k = 1 - Math.exp(-(water ? 12 : feet ? 11 + 24 * smooth(0, .4, st.on) : 11) * dt), W = this.w; W.hips = feet ? W.hips : .25 + .4 * W.turn; for (const n of ['turn', 'hips', 'elbow', 'pitch', 'sink', 'toe', 'roll', 'tip', 'yaw']) o[n] += (W[n] - o[n]) * k; o.lift = W.lift || 0; o.wade = W.wade; for (let a = 0; a < 3; a++) o.look[a] += (W.look[a] - o.look[a]) * (1 - Math.exp(-(water ? 14 : feet ? 15 : 10) * dt));
