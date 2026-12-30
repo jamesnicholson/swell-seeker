@@ -11,8 +11,8 @@ export const how = cause => BADLY.test(cause) ? 'slap' : INSIDE.test(cause) ? 'r
 const TURNS = { thrown: { over: 2.5, tilt: .5, by: .8, into: .54 }, slip: { over: -.4, tilt: -1.4, by: .6, into: .5 }, slap: { over: .75, tilt: 1.2, by: .55, into: .5 }, rolled: { over: -1.7, tilt: -.5, by: .8, into: .42 } };
 const CLIMB = 1.75; // seconds from head up to belly on the board
 export class Fall {
-  constructor() { this.on = false; this.climb = 1; this.over = this.tilt = this.at = this.free = 0; this.wet = 0; this.into = .5; this.hit = false; }
-  start(s, hips) { this.on = true; this.kind = how(s.cause || ''); this.into = TURNS[this.kind].into; this.climb = 0; this.wet = 0; this.from = this.at = hips; this.over = this.tilt = this.free = 0; const n = s.stats?.wipeouts || 0; this.odd = Math.sin(n * 12.9); this.left0 = s.left0 || [0, 0]; } // no two quite alike
+  constructor() { this.on = false; this.climb = 1; this.over = this.tilt = this.at = this.free = 0; this.wet = this.fromX = 0; this.into = .5; this.hit = false; }
+  start(s, hips) { this.on = true; this.kind = how(s.cause || ''); this.into = TURNS[this.kind].into; this.climb = 0; this.wet = 0; this.from = this.at = hips[1]; this.fromX = hips[0]; this.over = this.tilt = this.free = 0; const n = s.stats?.wipeouts || 0; this.odd = Math.sin(n * 12.9); this.left0 = s.left0 || [0, 0]; } // no two quite alike
   get busy() { return this.on || this.climb < 1; }
   step(s, dt, hips) {
     this.hit = false;

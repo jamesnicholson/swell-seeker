@@ -16,12 +16,12 @@ export class Actor {
     const F = this.pose.fall; u = rot(u, f, -(s.lean || 0) * .5 * (wipe ? 1 - smooth(0, .4, s.t) : 1)); if (air) { const ax = u; f = rot(f, ax, s.spin); const side = cross(f, u); f = rot(f, side, s.flip); u = rot(u, side, s.flip); } 
     // The board lies on the water and rolls onto its inside rail; the body above it balances for itself.
     let ub = u; if (plan) { ub = norm(add(con.N, [0, 1, 0], .10)); ub = norm(add(ub, f, -dot(ub, f))); ub = rot(ub, f, -(s.lean || 0) * .62); } this.ub = norm(add(this.ub || ub, add(ub, this.ub || ub, -1), plan ? 1 - Math.exp(-22 * dt) : 1)); ub = norm(add(this.ub, f, -dot(this.ub, f)));
-    const u0 = u; if (wipe && s.t < 1.15) { // falling: what is left of a spin unwinds while the body turns about its hips
+    const u0 = u, f0 = f; if (wipe && s.t < 1.15) { // falling: what is left of a spin unwinds while the body turns about its hips
       const [sp, fl] = s.left0 || [0, 0], k = 1 - smooth(0, .6, s.t); if (sp || fl) { f = rot(f, u, sp * k); const sd = cross(f, u); f = rot(f, sd, fl * k); u = rot(u, sd, fl * k); }
       const nose = norm([f[0], 0, f[2]]), beach = [0, 0, 1]; const ax = norm(cross(nose, [0, 1, 0])), a2 = cross([0, 1, 0], beach); f = rot(f, ax, -F.over); u = rot(u, ax, -F.over); f = rot(f, a2, F.tilt); u = rot(u, a2, F.tilt); }
     let side = cross(f, u); if (wave.dir < 0) side = side.map(v => -v);                                   // regular foot: chest to the beach one way, to the wave the other
     const j = this.pose.update(s, dt, time, [-f[2], 0, -side[2]], plan ? con.rip : 0, [f[1], u[1], side[1]]), y0 = this.level(s, wave, wipe, F) + (plan ? con.rip : water ? wave.bump(s.x, s.z) : 0) - (s.duck > 0 ? Math.sin(Math.min(1, s.duck / 1.1) * Math.PI) * .75 : 0);
-    const low = this.settle(s, wave, wipe, F, j.pelvis, f, u, side, u0);
+    const low = this.settle(s, wave, wipe, F, j.pelvis, f, u, side, u0, f0);
     this.y0 = y0; const long = wave.kind.board?.l || 1, sprites = [], w = Math.max(4, -(dot(r.F, [r.cam.x - s.x, r.cam.y - s.y, r.cam.z - s.z]))), ppm = r.px / w;
     const mk = (f, u, side) => (x, y, z) => { const v = [f[0] * x + u[0] * y + side[0] * z, f[1] * x + u[1] * y + side[1] * z, f[2] * x + u[2] * y + side[2] * z]; return [dot(v, r.R) * ppm * r.dir, -dot(v, r.U) * ppm, -dot(v, r.F) * ppm]; };
     const put = (R, x, y, z, ghost, bias) => { const q = r.project(x, y, z), q2 = r.project(x + r.U[0] * 0 - r.F[0] * bias, y - r.F[1] * bias, z - r.F[2] * bias); if (q.w > .5) sprites.push({ key: R.key, img: R.img, size: R.size, px: q.x, py: q.y, depth: q2.d, ghost }); return q; };
@@ -36,9 +36,9 @@ export class Actor {
   // The wave can drop away faster than anyone falls: by the time they go in, and when they come up, they are where the water is.
   level(s, w, wipe, F) { if (!wipe && s.state !== S.RECOVER) return s.y; const c = w.sample(s.x), k = wipe ? smooth(F.into - .35, F.into, s.t) : 1; return s.y + ((wipe && s.t < 1.15 ? w.floorY(c, s.z, s.y) : w.surfaceY(c, s.z)) - s.y) * k; }
   // Where a falling body hangs: about its hips, which start where they stood and end under the water.
-  settle(s, w, wipe, F, p, f, u, side, u0) {
+  settle(s, w, wipe, F, p, f, u, side, u0, f0) {
     if (!wipe) return [0, 0, 0]; const M = (f, u, side) => [0, 1, 2].map(i => f[i] * p[0] + u[i] * p[1] + side[i] * p[2]), here = M(f, u, side); if (s.t >= 1.15) return [0, F.at - p[1] + .05, 0];
-    const k = F.free, from = [u0[0] * p[1], u0[1] * p[1] + .05, u0[2] * p[1]]; return [0, 1, 2].map(i => (from[i] * (1 - k) + (i === 1 ? F.at : 0) * k) - here[i]); }
+    const k = F.free, from = [0, 1, 2].map(i => u0[i] * p[1] + f0[i] * F.fromX + (i === 1 ? .05 : 0)); return [0, 1, 2].map(i => (from[i] * (1 - k) + (i === 1 ? F.at : 0) * k) - here[i]); }
   // The water as a plane through the point below them, tipped the way the face is, seen from the sprite's side.
   sea(s, w, r, ppm, low) {
     const c = w.sample(s.x), h = z => w.floorY(c, z, s.y), y = h(s.z), m = Math.max(-2.5, Math.min(2.5, (h(s.z + .25) - h(s.z - .25)) / .5)), n = norm([0, 1, -m]), D = (this.y0 + low[1] - y) * n[1] + low[2] * n[2];

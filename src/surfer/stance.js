@@ -8,13 +8,17 @@ const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }
 const SPRINGS = { // how quick each part is, and how much it overshoots before it settles
   ext: [10, .5], fore: [7.5, .62], side: [8, .6], fold: [8.5, .6], nose: [7.5, .62], turn: [10.5, .58], hips: [6.6, .66], roll: [8, .55],
   fo: [9.5, .5], ff: [9.5, .5], fu: [8.8, .42], bo: [6.8, .5], bf: [6.8, .5], bu: [6.6, .42] }; // arms, front and back: out from the shoulder, forward of the chest, up
-const REST = { ext: .5, fore: -.11, side: -.13, fold: .4, nose: .3, turn: .75, hips: .5, roll: 0, fo: .78, ff: .42, fu: -.4, bo: .8, bf: .34, bu: -.34 };
+const REST = { ext: .5, fore: -.07, side: -.13, fold: .4, nose: .13, turn: .75, hips: .5, roll: 0, fo: .78, ff: .42, fu: -.4, bo: .8, bf: .34, bu: -.34 };
 const ARMS = { //  front: out  fwd   up     back: out  fwd   up
   toes:  [.72, .5, .22,   .62, .55, -.78], // chest open to the wave: front hand points up the line, back hand trails over the water
   heels: [.74, .06, -.62, .42, .86, -.1],  // inside hand low, back arm comes round across the chest
   throw: [.62, .2, -.5,   .34, .92, .42],  // off the top: the back arm is thrown through the turn and the front one gives way
   air:   [.86, .2, .42,   .88, .1, .52],
   tube:  [.86, .42, -.3,  .7, .2, -.3] };
+// Where the feet go on this board, along its length: back foot on the tail pad over the fins, front foot just behind the middle, a bit over shoulder
+// width between them. A longer board is stood on a little further from its tail, a longboard further still. mid = halfway between the feet.
+export const WIDE = .68;
+export function footing(board = {}) { const l = board.l || 1, back = board.round ? -.62 : -.73 - .45 * (l - 1), front = back + WIDE; return { back, front, mid: (back + front) / 2 }; }
 export class Stance {
   constructor() { this.p = { ...REST }; this.v = {}; for (const k in REST) this.v[k] = 0; this.on = 0; }
   // Where everything would like to be right now
@@ -25,14 +29,14 @@ export class Stance {
     const T = L * B, M = mean * B, lead = M * .6 + T * .4, a = Math.abs(lead), press = Math.min(1, Math.abs(s.omega || 0) * (s.speed || 0) / 26), top = L < 0 ? smooth(.5, .8, s.f || 0) : 0, thrown = Math.max(top * Math.min(1, -L * 1.3), s.whip > 0 ? 1 : 0), load = s.load || 0, shaky = clamp((.75 - (s.balance ?? 1)) * 2, 0, 1);
     const w = { ...REST };
     // legs: sink into the bottom turn, stand up out of it as the board climbs, go light at the lip, soak up the drop
-    w.ext = .56 - .1 * sp - press * lerp(.5, .2, top) + .34 * climb * (1 - .6 * press) - .1 * fall + .22 * thrown - .6 * load - rip * 1.6 + .05 * n(1.6, 0);
+    w.ext = .68 - .07 * sp - press * lerp(.5, .2, top) + .34 * climb * (1 - .6 * press) - .1 * fall + .22 * thrown - .6 * load - rip * 1.6 + .05 * n(1.6, 0);
     if (s.pump > .16) w.ext -= .4; else if (s.pump > 0) w.ext += .45;
     if (s.stall) w.ext -= .16; if (tube) w.ext = .1 + .05 * n(2.3, 1) - .06 * (s.depth || 0); if (s.state === S.LAND) w.ext = .12; if (s.mode === 'floater') w.ext = .22 + .08 * n(3.1, 0);
     const prog = air ? s.t / Math.max(.2, s.t + (s.left || 0)) : 0, tuck = air ? smooth(.08, .4, prog) * (1 - smooth(.62, .95, prog)) : 0; if (air) { w.ext = lerp(.72, -.02, tuck) + .06 * n(2.2, 1); w.fold += .22 * tuck; w.nose += .12 * tuck; } // tuck over the top, reach for the landing
-    // weight: over the front foot to run, over the back foot to turn, stall and hit the lip
-    w.fore = -.12 + .09 * sp * (1 - a) - .06 * press - .07 * thrown - (s.stall ? .13 : 0) + (s.pump > 0 && s.pump < .16 ? .07 : 0) + .05 * fall + .018 * n(1.1, 2);
+    // weight, from halfway between the feet: a little toward the back one, evening out to run, well over it to turn, stall and hit the lip
+    w.fore = -.07 + .06 * sp * (1 - a) - .09 * press - .07 * thrown - (s.stall ? .13 : 0) + (s.pump > 0 && s.pump < .16 ? .07 : 0) + .1 * climb - .03 * fall + .018 * n(1.1, 2);
     w.side = -.13 + (T > 0 ? .06 * T : .09 * T) + .014 * n(1.3, 4); // hips press forward over the toes, or sit back over the heels
-    w.fold = .26 + .42 * (1 - clamp(w.ext, 0, 1)) + (T > 0 ? -.12 * T : -.14 * T); w.nose = .3 + .14 * sp * (1 - a) + .12 * fall - .1 * climb - (s.stall ? .14 : 0) + (tube ? .12 : 0);
+    w.fold = .26 + .42 * (1 - clamp(w.ext, 0, 1)) + (T > 0 ? -.12 * T : -.14 * T); w.nose = .13 + .1 * sp * (1 - a) - .1 * fall + .4 * climb - (s.stall ? .14 : 0) + (tube ? .12 : 0);
     // chest leads the hips into the turn
     w.turn = .75 - (lead > 0 ? .72 : .86) * lead - .3 * thrown * Math.sign(T || 1) + .05 * n(.9, 1); w.hips = .5 - .26 * T; if (tube) { w.turn = .72; w.hips = .55; }
     w.roll = .16 * climb - .12 * fall - .05 + .04 * n(1.2, 3);
@@ -57,8 +61,8 @@ export class Stance {
   }
   kick(v) { this.v.ext -= v; }
   // Bones: hips over the feet, back, head, then each arm from its own shoulder
-  build(s, B, FF, FB) {
-    const p = this.p, hip = [p.fore, lerp(.35, .69, p.ext), p.side], spine = unit([p.nose, 1, p.fold]), chest = add(hip, spine, .465), head = add(chest, unit([p.nose * .8 + .2, 1, p.fold * .35]), .31);
+  build(s, B, FF, FB) { // going up the face they lean into the hill, going down they stay back over the tail: upright in the world, not square to the board
+    const p = this.p, hip = [(FF[0] + FB[0]) / 2 + p.fore, lerp(.43, .7, p.ext), p.side], spine = unit([p.nose, 1, p.fold]), chest = add(hip, spine, .465), head = add(chest, unit([p.nose * .8 + .2, 1, p.fold * .35]), .31);
     const c = Math.cos(p.turn), q = Math.sin(p.turn), across = unit([c, p.roll, -q]), out = [q, 0, c], soft = (a, b, u) => .4 + .1 * smooth(1, 5, Math.hypot(a, b)) + .05 * smooth(0, .5, u), /* elbows stay bent and open as the arm swings */ arm = (sd, o, f, u, r) => add(add(add(chest, across, .17 * sd), spine, .045), unit([0, 1, 2].map(i => across[i] * o * sd + out[i] * f + (i === 1 ? u : 0))), r);
     let F = arm(1, p.fo, p.ff, p.fu, soft(this.v.fu, this.v.ff, p.fu)), K = arm(-1, p.bo, p.bf, p.bu, soft(this.v.bu, this.v.bf, p.bu));
     if (s.covered && s.hand > .01) { const wall = [-.3, .72, .62 * B], sh = add(chest, across, B > 0 ? .17 : -.17), d = wall.map((v, i) => v - sh[i]), l = Math.hypot(...d), at = add(sh, d, Math.min(1, .54 / l)); if (B > 0) F = F.map((v, i) => lerp(v, at[i], s.hand)); else K = K.map((v, i) => lerp(v, at[i], s.hand)); } // fingers in the wall, with the arm that is nearest it

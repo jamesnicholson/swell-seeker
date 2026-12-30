@@ -96,6 +96,13 @@ test('on their feet: looks into every turn both ways, folds and rises, keeps bon
       assert.ok(Math.abs(dist(o.pelvis, o.chest) - .465) < .06, 'back ' + dist(o.pelvis, o.chest)); for (const h of [o.handF, o.handB]) assert.ok(dist(h, o.chest) < .85, 'arm ' + dist(h, o.chest)); if (last) still += dist(last, o.handF) * 60 < .05; last = [...o.handF]; }
     const p = (a, q) => a.sort((x, y) => x - y)[a.length * q | 0]; assert.ok(into / turns > .9, `dir ${dir} looks into ${into}/${turns}`); assert.ok(p(hips, .95) - p(hips, .05) > .2, 'legs work'); assert.ok(p(twist, .95) > .7, 'shoulders lead hips'); assert.ok(still / n < .05, 'hands never freeze'); } });
 
+test('standing well back: rear foot on the tail pad, front foot behind the middle, weight between them, on every board', async () => {
+  const { Pose } = await import('../src/surfer/pose.js'), { WAVES } = await import('../src/config.js');
+  for (const [name, kind] of Object.entries(WAVES)) for (const dir of [1, -1]) { const l = kind.board?.l || 1, p = new Pose(), s = { state: S.RIDE, mode: 'ride', riding: true, t: 1, y: 0, speed: 8, lean: 0, heading: .2, f: .5, balance: 1, crouch: 0, nose: 0, wave: { dir, kind } }; let hip = 0, head = 0, n = 0;
+    for (let i = 0; i < 600; i++) { s.t += 1 / 60; p.update(s, 1 / 60, i / 60, [0, 0, -1], 0, [0, 1, 0]); if (i < 120) continue; const o = p.out; n++; hip += o.pelvis[0]; head += o.head[0];
+      assert.ok(o.footB[0] > -1.02 * l + .12 && (kind.board?.round || o.footB[0] < -.55 * l), `${name} back foot ${o.footB[0]}`); assert.ok(o.footF[0] < .08 && o.footF[0] > -.4, `${name} front foot ${o.footF[0]}`); }
+    hip /= n; head /= n; const o = p.out, mid = (o.footF[0] + o.footB[0]) / 2; assert.ok(hip < mid + .03 && hip > o.footB[0] + .1, `${name} hips ${hip}, middle ${mid}`); assert.ok(head < o.footF[0] + .02 && head > o.footB[0], `${name} head ${head}`); } });
+
 test('sitting: the shoulders stay over the hips when the board tips, late but never folding', async () => {
   const { Pose } = await import('../src/surfer/pose.js'), p = new Pose(), s = { state: S.FLOAT, mode: 'water', heading: 1.5, z: 60, speed: 0, t: 0, y: 0 }; let most = 0, late = 0;
   for (let i = 0; i < 120 * 40; i++) { s.t += 1 / 120; const tip = i > 1200 ? .35 : 0, sky = [Math.sin(tip), Math.cos(tip), 0]; p.update(s, 1 / 120, i / 120, [0, 0, -1], 0, sky); const o = p.out, d = o.chest.map((v, k) => v - o.pelvis[k]), l = Math.hypot(...d); assert.ok(l > .38 && l < .5, 'spine ' + l);
