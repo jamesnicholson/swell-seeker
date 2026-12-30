@@ -43,6 +43,8 @@ class App {
         for (let n = 230 * e.q; n-- > 0;) { const a = -.5 + R() * 1.5, v = (3.5 + 8 * R()) * (.6 + .5 * e.q); fx.add({ x: tx + (R() - .5) * .5, y: ty + .1, z: tz + .1, vx: Math.cos(a) * v * -.35 + s.speed * .35, vy: 1.6 + Math.abs(Math.sin(a + .7)) * v * .85, vz: -.6 + R() * 3.4, size: .04 + R() * R() * .34, life: .55 + R() * .8, g: 8, drag: .7, bias: 2 }); } }
       if (e.type === 'pump') fx.burst(tx, ty, tz, 5, 1.6);
       if (e.type === 'land') { fx.burst(s.x, s.y, s.z, 26, 3.6); this.shake = .8; this.audio.splash(.4); }
+      if (e.type === 'leaving' && e.how === 'pop' || e.type === 'exit' && e.how === 'pop') fx.burst(s.x, s.y, s.z, 26, 3, { dy: 1.6 }); if (e.type === 'exit' && e.how === 'drift') this.audio.splash(.15); if (e.type === 'fading') this.buzz(18);
+      if (s.slide && Math.abs(s.slide.a) > 1 && e.type === 'land') { fx.burst(s.x, s.y, s.z, 40, 3.4); this.audio.splash(.5); }
       if (e.type === 'launch') fx.burst(s.x, s.y, s.z, 22, 3.4, { dy: 2 });
       if (e.type === 'wipe') { const big = ['thrown', 'rolled'].includes(how(e.cause)) ? 1 : .3; fx.burst(s.x, s.y + .2, s.z, 60 * big, 5.5, { set: undefined }); for (let i = 0; i < 18 * big; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = .5 + 1.1 * big; this.audio.splash(.25 + .65 * big); }
       if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2);  if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);

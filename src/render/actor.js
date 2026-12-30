@@ -15,6 +15,7 @@ export class Actor {
     const k = 1 - Math.exp(-(air ? 9 : water ? 6 : 14) * dt); this.fwd = norm(add(this.fwd, add(f, this.fwd, -1), k)); this.up = norm(add(this.up, add(u, this.up, -1), k)); f = this.fwd; u = this.up; u = norm(add(u, f, -dot(u, f)));
     const F = this.pose.fall; u = rot(u, f, -(s.lean || 0) * .5 * (wipe ? 1 - smooth(0, .4, s.t) : 1)); if (air) { const ax = u; f = rot(f, ax, s.spin); const side = cross(f, u); f = rot(f, side, s.flip); u = rot(u, side, s.flip);
       if (o.tr || o.ty || o.tp) { const c = wave.dir < 0 ? -1 : 1; u = rot(u, f, o.tr * c); f = rot(f, u, -o.ty * c); const sd = cross(f, u); f = rot(f, sd, o.tp); u = rot(u, sd, o.tp); } } // a grab pulls the board into its own shape: rail up, nose round, nose up
+    if (s.slide) { const q = s.slide, k = 1 - smooth(0, 1, q.t / q.T); if (q.a) f = rot(f, u, q.a * k); if (q.b) { const sd = cross(f, u); f = rot(f, sd, q.b * k); u = rot(u, sd, q.b * k); } } // landed the wrong way round: sliding back
     // The board lies on the water and rolls onto its inside rail; the body above it balances for itself.
     let ub = u; if (plan) { ub = norm(add(con.N, [0, 1, 0], .10)); ub = norm(add(ub, f, -dot(ub, f))); ub = rot(ub, f, -(s.lean || 0) * .62); } this.ub = norm(add(this.ub || ub, add(ub, this.ub || ub, -1), plan ? 1 - Math.exp(-22 * dt) : 1)); ub = norm(add(this.ub, f, -dot(this.ub, f)));
     const u0 = u, f0 = f; const deepAt = 1.15 + (s.loft || 0); if (wipe && s.t < deepAt) { // falling: what is left of a spin unwinds while the body turns about its hips

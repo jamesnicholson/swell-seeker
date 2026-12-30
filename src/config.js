@@ -31,6 +31,7 @@ export const SCHEMA = {
     power: [1, 0, 2, 0.1, 'Power turns'],
     tube:  [1, 0, 2, 0.1, 'Barrel depth, hand and spit'],
     sets:  [1, 0, 2, 0.1, 'Set waves (difference in size)'],
+    runout: [1, 0, 2, 0.1, 'Running out of wave (0 = never)'],
   },
   camera: {
     swing: [1, 0, 1.5, 0.1, 'Upright: swing to look ahead (0 = off)'],
