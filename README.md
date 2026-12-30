@@ -41,7 +41,7 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 - `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
 - `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries
-- `src/surfer/stance.js` how the body moves on its feet: springs pushed by the ride (eyes, then front arm and chest, then hips, back arm last). `pose.js` holds the set pieces: sitting, paddling, grabs, nose riding. Neither is read by the physics
+- `src/surfer/stance.js` how the body moves on its feet: springs pushed by the ride (eyes, then front arm and chest, then hips, back arm last). `afloat.js` is the same for sitting, paddling and the moves between. `pose.js` ties them together and holds the set pieces: grabs, nose riding, wipeouts. None of it is read by the physics
 - `src/surfer/` movement and state machine, trick names and combos, poses. No DOM or drawing
 - Upright has its own layout (`Hud.upright`): everything to read sits in the sky, the lower third is for thumbs. Add the page to the Home Screen on an iPhone, or pick FULL SCREEN on Android, to lose the browser bars
 - `src/render/camera.js` the view: where it sits in each phase, the upright swing between the curl and the wave ahead, and the safe zone that keeps the surfer in the picture. Sliders in `cfg.camera`: swing (0 = always look back at the curl) and react (speed, flow, power hits)

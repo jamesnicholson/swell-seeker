@@ -11,7 +11,7 @@ export class Actor {
     const plan = !s.under && (s.riding || s.mode === 'catch'), sw = Math.min(1.5, sl), con = this.contact(s, wave, dt, plan, sw); if (s.riding && s.f > .8) sl *= 1 - (s.f - .8) * .8;
     const T = plan ? con.T : [0, Math.sin(sl), -Math.cos(sl)], Nw = [0, Math.cos(sl), Math.sin(sl)], h = s.heading; let f = norm([Math.cos(h), Math.sin(h) * T[1], Math.sin(h) * T[2]]), u = norm(add(Nw, [0, 1, 0], .42));
     if (air) f = norm([Math.cos(h), Math.sin(h) * .9, -.15 * Math.sin(h)]);
-    if (o.pitch) f = norm(add(f, Nw, Math.tan(o.pitch))); if (plan) f = norm(add(f, con.N, con.trim)); if (st === S.FLOAT) u = norm(add(u, cross(f, u), .05 * Math.sin(time * .95))); // nose lifts, board rolls on the swell
+    if (o.pitch) f = norm(add(f, Nw, Math.tan(o.pitch))); if (plan) f = norm(add(f, con.N, con.trim)); if (water || st === S.CATCH) { const sd = cross(f, u); if (o.yaw) f = norm(add(f, sd, o.yaw)); u = norm(add(u, sd, o.tip)); } // nose lifts, board rolls on the swell and rocks with every stroke
     const k = 1 - Math.exp(-(air ? 9 : water ? 6 : 14) * dt); this.fwd = norm(add(this.fwd, add(f, this.fwd, -1), k)); this.up = norm(add(this.up, add(u, this.up, -1), k)); f = this.fwd; u = this.up; u = norm(add(u, f, -dot(u, f)));
     u = rot(u, f, -(s.lean || 0) * .5); if (air) { const ax = u; f = rot(f, ax, s.spin); const side = cross(f, u); f = rot(f, side, s.flip); u = rot(u, side, s.flip); } if (wipe) { const side = cross(f, u); f = rot(f, side, -s.roll); u = rot(u, side, -s.roll); }
     // The board lies on the water and rolls onto its inside rail; the body above it balances for itself.

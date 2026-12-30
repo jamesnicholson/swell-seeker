@@ -96,6 +96,20 @@ test('on their feet: looks into every turn both ways, folds and rises, keeps bon
       assert.ok(Math.abs(dist(o.pelvis, o.chest) - .465) < .06, 'back ' + dist(o.pelvis, o.chest)); for (const h of [o.handF, o.handB]) assert.ok(dist(h, o.chest) < .85, 'arm ' + dist(h, o.chest)); if (last) still += dist(last, o.handF) * 60 < .05; last = [...o.handF]; }
     const p = (a, q) => a.sort((x, y) => x - y)[a.length * q | 0]; assert.ok(into / turns > .9, `dir ${dir} looks into ${into}/${turns}`); assert.ok(p(hips, .95) - p(hips, .05) > .2, 'legs work'); assert.ok(p(twist, .95) > .7, 'shoulders lead hips'); assert.ok(still / n < .05, 'hands never freeze'); } });
 
+test('sitting: the shoulders stay over the hips when the board tips, late but never folding', async () => {
+  const { Pose } = await import('../src/surfer/pose.js'), p = new Pose(), s = { state: S.FLOAT, mode: 'water', heading: 1.5, z: 60, speed: 0, t: 0, y: 0 }; let most = 0, late = 0;
+  for (let i = 0; i < 120 * 40; i++) { s.t += 1 / 120; const tip = i > 1200 ? .35 : 0, sky = [Math.sin(tip), Math.cos(tip), 0]; p.update(s, 1 / 120, i / 120, [0, 0, -1], 0, sky); const o = p.out, d = o.chest.map((v, k) => v - o.pelvis[k]), l = Math.hypot(...d); assert.ok(l > .38 && l < .5, 'spine ' + l);
+    const lean = Math.atan2(d[0], d[1]); if (i === 1190) late = -lean; if (i === 1203) late += lean; if (i > 1200) most = Math.max(most, lean); }
+  assert.ok(late < .12, 'late ' + late); assert.ok(most > .35 && most < 1.1, 'leans back into the slope ' + most); });
+test('paddling: arms wait out in front, the board rocks, and a look back finds the wave', async () => {
+  const { Pose } = await import('../src/surfer/pose.js'), p = new Pose(), s = { state: S.PADDLE, mode: 'water', stroke: 0, momentum: 1, power: 0, heading: -1.5, speed: 3, z: 14, t: 0, y: 0 }; let front = 0, rear = 0, back = 1, tip = 0;
+  for (let i = 0; i < 1200; i++) { s.t += 1 / 120; s.stroke += 9 / 120; p.update(s, 1 / 120, i / 120, [-1, 0, -.1], 0, [0, 1, 0]); const o = p.out; if (i < 240) continue; front += o.handF[0] > .6; rear += o.handF[0] < -.06; back = Math.min(back, o.look[0]); tip = Math.max(tip, Math.abs(o.tip)); }
+  assert.ok(front > rear, `front ${front} rear ${rear}`); assert.ok(back < .2, 'looked round ' + back); assert.ok(tip > .05); });
+test('lying down and sitting up are one smooth move', async () => {
+  const { Pose } = await import('../src/surfer/pose.js'), p = new Pose(), s = { state: S.FLOAT, mode: 'water', stroke: 0, momentum: .5, power: 0, heading: 1.5, speed: 1, z: 60, t: 0, y: 0 }; let last = null, top = 0;
+  for (let i = 0; i < 120 * 12; i++) { const st = i % 480 < 240 ? S.FLOAT : S.PADDLE; if (st !== s.state) { s.state = st; s.t = 0; } s.t += 1 / 120; if (st === S.PADDLE) s.stroke += 7 / 120; p.update(s, 1 / 120, i / 120, [0, 0, -1], 0, [0, 1, 0]); const b = [p.out.pelvis, p.out.chest, p.out.head].flat(); if (last && i > 200) top = Math.max(top, ...b.map((v, k) => Math.abs(v - last[k]) * 120)); last = [...b]; if (i % 480 === 470) assert.ok(p.out.head[1] < .7, 'down'); if (i % 480 === 230) assert.ok(p.out.head[1] > .75, 'up'); }
+  assert.ok(top < 4, 'no snapping: ' + top); });
+
 // ---- kinds of wave ------------------------------------------------------------------------
 const { WAVES, setWave } = await import('../src/config.js'), kinds = Object.keys(WAVES);
 const rideKind = (kind, secs, seed = 34) => { let g; const l = play(seed, secs, (s, i) => { if (s.state === S.CATCH) i.a = s.popOff > -.02; else if (s.warned) i.y = 1; else carve(s, i); }, c => setWave(c, kind)); return l; };

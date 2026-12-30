@@ -3,7 +3,7 @@
 // Extra channels: turn = how far the chest faces the nose (0 side-on stance, PI/2 square on), elbow = +1 up / -1 down,
 // pitch = nose lift, sink = metres the board sits below the surface, look = where the face points,
 // toe = 1 when the feet trail behind, roll = shoulders tipping side to side.
-import { S } from './surfer.js'; import { Stance } from './stance.js';
+import { S } from './surfer.js'; import { Stance } from './stance.js'; import { Afloat } from './afloat.js';
 import { clamp, lerp, smooth } from '../config.js';
 const J = ['pelvis', 'chest', 'head', 'handF', 'handB', 'footF', 'footB'];
 const W0 = [15, 14, 13, 10.5, 10.5, 17, 17], Z0 = [.72, .68, .62, .5, .5, .85, .85]; // spring rate and damping per joint
@@ -11,7 +11,6 @@ const FF = [.29, .08, -.04], FB = [-.47, .08, -.03]; // planted feet: front one 
 const P = {
   //        pelvis          chest            head             handF            handB            footF            footB
   sit:    [[-.24,.2,0],    [-.13,.63,0],    [.0,.93,0],      [.16,.27,-.2],   [.1,.28,.2],     [.2,-.38,-.36],  [.12,-.4,.36]],
-  prone:  [[-.17,.16,0],   [.27,.27,0],     [.52,.46,0],     [.5,.05,-.36],   [.5,.05,.36],    [-1.03,.1,-.07], [-1.03,.1,.07]],
   cling:  [[-.06,-.34,.4], [.02,.08,.3],    [.08,.36,.24],   [.3,.12,-.1],    [-.22,.12,-.08], [.12,-.95,.62],  [-.2,-1,.52]],
   popup:  [[-.16,.5,-.04],  [.14,.68,.02],   [.38,.88,.04],   [.34,.1,-.2],    [.26,.1,.24],    FF,              FB],
   stand:  [[-.12,.6,-.15],  [.02,1.0,.05],   [.15,1.29,.12],  [.56,.8,.06],    [-.42,.8,.28],  FF,              FB],
@@ -23,43 +22,21 @@ const P = {
   land:   [[-.18,.34,-.2],  [.08,.68,.1],    [.25,.92,.18],   [.58,.76,.22],   [-.46,.86,-.04], FF,              FB],
 };
 const mix = (a, b, t) => a.map((p, i) => p.map((v, k) => v + (b[i][k] - v) * t));
-const copy = p => p.map(v => [...v]), bump = (t, a, b, e = .35) => smooth(a, a + e, t) * (1 - smooth(b - e, b, t)); // 1 between a and b, eased
+const copy = p => p.map(v => [...v]);
 export class Pose {
-  constructor() { this.stance = new Stance(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, look: [1, 0, 0], wade: 1 }; }
-  // Sitting astride the board, waiting. Small things keep happening; when a wave comes he sits up and watches it.
-  sit(s, time, sea) {
-    const q = copy(P.sit), w = this.w, T = time * .9, sin = Math.sin, near = s.z > 0 && !s.passed ? 1 - smooth(20, 34, s.z) : 0, calm = 1 - near, c = s.t % 17;
-    const br = sin(time * 1.9) * .012, sway = sin(T * .8) * .03; q[1][1] += br * 1.2; q[2][1] += br * 1.6; q[1][2] += sway; q[2][2] += sway * 1.5; q[1][0] += sin(T * .53) * .015;
-    for (const [i, o] of [[5, 0], [6, 2.4]]) { q[i][0] += .12 * sin(time * 1.55 + o); q[i][1] += .04 * sin(time * 1.55 + o + 1.3); q[i][2] += .05 * Math.cos(time * 1.1 + o) * (i === 5 ? -1 : 1); } // legs treading slowly
-    const b = -Math.sign(sea[2] || -1); let look = [1, .02, .12 * b]; const turnTo = (d, k) => look = look.map((v, i) => lerp(v, d[i], k));
-    turnTo([.55, 0, .85 * b], .9 * calm * bump(c, 2.2, 4.4)); turnTo([.6, 0, -.8 * b], .9 * calm * bump(c, 5, 6.8));
-    const hair = calm * bump(c, 8, 9.9, .4), dip = calm * bump(c, 11.4, 14.6, .5); // push the hair back; trail a hand in the water
-    if (hair) { const k = smooth(8.4, 9.5, c), to = [q[2][0] + lerp(.1, -.13, k), q[2][1] + .1 - k * .03, .06]; q[4] = q[4].map((v, i) => lerp(v, to[i], hair)); q[2][1] += .02 * hair; look[1] += .22 * hair; q[1][0] -= .03 * hair; w.lift = hair; } else w.lift = 0;
-    if (dip) { const a = time * 2.6, to = [.2 + .2 * sin(a), -.05 + .05 * Math.cos(a), .5]; to[2] *= b; const n = b > 0 ? 4 : 3; q[n] = q[n].map((v, i) => lerp(v, to[i], dip)); q[1][2] += .09 * dip * b; q[2][2] += .13 * dip * b; turnTo([.75, -.45, .5 * b], dip * .8); }
-    if (near) { turnTo([sea[0] * .9 + .25, .1, sea[2]], near); q[1][1] += .035 * near; q[2][1] += .055 * near; q[1][0] += .05 * near; q[2][0] += .06 * near; // taller, hands to the rails, ready
-      q[3] = q[3].map((v, i) => lerp(v, [.2, .12, -.26][i], near)); q[4] = q[4].map((v, i) => lerp(v, [.16, .12, .26][i], near)); }
-    const open = Math.sign(sea[2] || -1) * (.42 + .1 * sin(T * .37)) * (1 - near * .5); // chest opens toward the beach, where we are
-    Object.assign(w, { turn: 1.57 + open, toe: 0, roll: .06 * sin(T * .8), elbow: -1, pitch: .15 + .025 * sin(T) + .03 * near, sink: .1 + .018 * sin(T + 1), look, wade: 1 }); return q;
-  }
-  paddle(s, time) { // front crawl: reach, bury the hand, pull it down the outside of the rail to the hip, swing it forward again elbow high
-    const q = copy(P.prone), sin = Math.sin, cos = Math.cos, a0 = s.stroke + .3, e = .72 + .28 * Math.min(1, s.momentum || 1), dig = Math.min(1, (s.power || 0) * 2.4);
-    for (const [i, o, sd] of [[3, 0, -1], [4, Math.PI, 1]]) { const a = a0 + o, up = sin(a), fwd = -cos(a); // up > 0: through the air, rear to front; up < 0: through the water, front to rear
-      q[i][0] = .3 + .5 * fwd * e; q[i][1] = up > 0 ? .1 + .13 * Math.pow(up, .8) : .1 - (.3 + .07 * dig) * Math.pow(-up, .7); q[i][2] = sd * (.31 + (up > 0 ? .17 : .08) * Math.abs(up) - .05 * fwd); }
-    const r = sin(a0), beat = cos(a0 * 2), kick = sin(time * 9) * .025; q[1][2] = -.035 * r; q[1][1] += .015 * beat; q[1][0] += .02 * beat; q[2][1] += .015 * beat - .03 * dig; q[2][0] += .025 * beat; q[2][2] = -.02 * r; q[5][1] += .015 + kick; q[6][1] += .015 - kick; // legs lie long and together, feet just past the tail
-    Object.assign(this.w, { turn: 1.57 - .2 * r, roll: .42 * r, toe: 1, elbow: 1, pitch: .05 + .02 * beat + .03 * dig, sink: .015, look: [1, .1, -.08 * r], wade: 1, lift: 0 }); return q;
-  }
+  constructor() { this.stance = new Stance(); this.afloat = new Afloat(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, tip: 0, yaw: 0, look: [1, 0, 0], wade: 1 }; }
   target(s, time, sea) {
-    const st = s.state, w = this.w, c = Math.min(1, s.crouch), set = (turn, look = [1, .02, .12], elbow = -1) => Object.assign(w, { turn, look, elbow, toe: 0, roll: 0, pitch: 0, sink: 0, wade: 0, lift: 0 });
+    const st = s.state, w = this.w, c = Math.min(1, s.crouch), set = (turn, look = [1, .02, .12], elbow = -1) => Object.assign(w, { turn, look, elbow, toe: 0, roll: 0, tip: 0, yaw: 0, pitch: 0, sink: 0, wade: 0, lift: 0 });
     switch (st) {
-      case S.FLOAT: if (s.passed && s.drop) { set(.4, [.9, -.15, .2]); return P.land; } return this.sit(s, time, sea);
-      case S.PADDLE: case S.CATCH: { const q = this.paddle(s, time); if (st === S.CATCH) w.wade = 0; return q; }
-      case S.RECOVER: { if (s.t > .65) return this.sit(s, time, sea); const q = copy(P.cling); q[5][0] += .15 * Math.sin(time * 6); q[6][0] -= .15 * Math.sin(time * 6); Object.assign(w, { turn: .6, toe: 1, roll: 0, elbow: 1, pitch: .04, sink: .06, look: [.5, .25, -.8], wade: 1, lift: 0 }); return q; }
+      case S.FLOAT: if (s.passed && s.drop) { set(.4, [.9, -.15, .2]); return P.land; } return this.afloat.pose(s, time, sea, w);
+      case S.PADDLE: case S.CATCH: { const q = this.afloat.pose(s, time, sea, w); if (st === S.CATCH) w.wade = 0; return q; }
+      case S.RECOVER: { if (s.t > .65) return this.afloat.pose(s, time, sea, w); const q = copy(P.cling); q[5][0] += .15 * Math.sin(time * 6); q[6][0] -= .15 * Math.sin(time * 6); Object.assign(w, { turn: .6, toe: 1, roll: 0, elbow: 1, pitch: .04, sink: .06, look: [.5, .25, -.8], wade: 1, lift: 0 }); return q; }
       case S.POPUP: if (s.t < .16) { set(1.2, [1, .05, 0]); return P.popup; } break; // hands down, feet under, then rise into the stance
       case S.AIR: case S.TRICK: set(s.grab === 'superman' ? 1.57 : .35, [.8, -.35, .3]); w.toe = s.grab === 'superman' ? 1 : 0; if (s.grab) return P[s.grab]; break;
       case S.WIPE: { set(.3, [Math.cos(s.t * 9), 0, Math.sin(s.t * 9)], 1); const a = s.t * 17, n = Math.sin; return [[0,.5,0],[.12*n(a*.4),1,0],[.2*n(a*.4),1.3,0],[.5*n(a),1.45+.2*n(a*1.3),.35],[-.5*n(a*.8+1),1.4+.2*n(a),-.35],[.42*n(a*.9),-.2,.25],[-.45*n(a*.7+2),-.15,-.2]]; }
     }
     // on their feet: stance.js moves the body; walking to the nose is the one set piece on top of it
-    const t = this.stance, B = t.B; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; let q = t.build(s, B, FF, FB);
+    const t = this.stance, B = t.B; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = w.tip = w.yaw = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; let q = t.build(s, B, FF, FB);
     if (s.nose > .02) { const n = smooth(.1, 1, s.nose), wob = (s.wobble || 0) * Math.sin(time * 9) * .1, a = smooth(0, .42, s.nose), b = smooth(.3, .8, s.nose), c = smooth(.7, 1, s.nose), hop = k => 4 * k * (1 - k); const N = copy(P.nose), z = Math.sin(time * 1.5), y = Math.sin(time * 2.3 + 1), dip = .05 + .04 * Math.sin(time * 1.1); // up there: knees give, hips sway, the arms do the balancing
       N[0][1] -= dip; N[1][1] -= dip * .9; N[2][1] -= dip * .8; N[0][2] += .04 * z; N[1][2] -= .03 * z; N[1][0] -= .05 + .02 * y; N[3][1] += .1 * z - dip; N[4][1] -= .12 * z + dip; N[3][2] += .06 * y; N[4][2] += .08 * y; q = mix(q, N, n); // cross-step: back foot over, front foot past it, back foot up beside it
       q[6] = [lerp(lerp(-.47, .6, a), .93, c), .08 + .1 * (hop(a) + hop(c)), .05 * n + .13 * hop(a)]; q[5] = [lerp(.29, 1.12, b), .08 + .1 * hop(b), -.05]; q[3][1] += wob; q[4][1] -= wob; q[1][0] -= .05 * (s.wobble || 0); w.turn = lerp(w.turn, 1.1, n); w.pitch -= .05 * n; }
@@ -67,12 +44,13 @@ export class Pose {
   }
   update(s, dt, time, sea = [0, 0, -1], rip = 0, sky = null) {
     const feet = s.riding || s.mode === 'floater' || s.mode === 'air' && !s.grab || s.state === S.POPUP && s.t >= .16, st = this.stance; st.B = s.wave && s.wave.dir < 0 ? 1 : -1; if (feet && dt > 0) st.step(s, st.B, dt, time, rip); else if (!feet) st.on = 0; this.out.sky = feet ? sky : null; const quick = feet ? lerp(1, 2.1, smooth(0, .4, st.on)) : 1;
-    const T = this.target(s, time, sea), wild = s.state === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', slow = s.state === S.FLOAT || s.state === S.RECOVER ? .62 : 1; let left = Math.min(dt, .1);
+    const wet = s.mode === 'water' || s.mode === 'recover' || s.state === S.CATCH; if (wet) { this.afloat.step(s, dt, time, sea, sky || [0, 1, 0]); this.out.sky = sky; } else this.afloat.lie = null;
+    const T = this.target(s, time, sea), wild = s.state === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', slow = s.state === S.FLOAT ? 1.25 : s.state === S.RECOVER ? .62 : 1; let left = Math.min(dt, .1);
     while (left > 1e-6) { const h = Math.min(left, 1 / 120); left -= h; // damped springs, small fixed steps
       for (let i = 0; i < 7; i++) { const w = W0[i] * quick * (i > 2 && i < 5 && quick > 1 ? 1.15 : 1) * (wild ? 1.8 : slow) * (s.state === S.PADDLE || s.state === S.CATCH ? (i === 3 || i === 4 ? 1.7 + 1.5 * Math.min(1, s.t * 3) : 1.7) : 1), z = Z0[i]; for (let a = 0; a < 3; a++) { const v = this.v[i]; v[a] += ((T[i][a] - this.j[i][a]) * w * w - 2 * z * w * v[a]) * h; this.j[i][a] += v[a] * h; } } }
     // the legs soak up bumps: a sudden drop leaves the body high, a landing folds it down
-    const o = this.out, vy = s.y; if (dt > 0) { const vel = (vy - (this.py ?? vy)) / dt, acc = clamp((vel - (this.pv ?? vel)) / dt, -40, 40); this.py = vy; this.pv = vel; if (s.riding) st.kick(clamp(acc, -25, 25) * dt * .3); }
-    const k = 1 - Math.exp(-(water ? 5 : feet ? 11 + 24 * smooth(0, .4, st.on) : 11) * dt), W = this.w; W.hips = feet ? W.hips : .25 + .4 * W.turn; for (const n of ['turn', 'hips', 'elbow', 'pitch', 'sink', 'toe', 'roll']) o[n] += (W[n] - o[n]) * k; o.lift = W.lift || 0; o.wade = W.wade; for (let a = 0; a < 3; a++) o.look[a] += (W.look[a] - o.look[a]) * (1 - Math.exp(-(water ? 6 : feet ? 15 : 10) * dt));
+    const o = this.out, vy = s.y; if (dt > 0) { const vel = (vy - (this.py ?? vy)) / dt, acc = clamp((vel - (this.pv ?? vel)) / dt, -40, 40); this.py = vy; this.pv = vel; if (s.riding) st.kick(clamp(acc, -25, 25) * dt * .3); else if (wet) this.afloat.kick(clamp(acc, -12, 12) * dt * .5); }
+    const k = 1 - Math.exp(-(water ? 12 : feet ? 11 + 24 * smooth(0, .4, st.on) : 11) * dt), W = this.w; W.hips = feet ? W.hips : .25 + .4 * W.turn; for (const n of ['turn', 'hips', 'elbow', 'pitch', 'sink', 'toe', 'roll', 'tip', 'yaw']) o[n] += (W[n] - o[n]) * k; o.lift = W.lift || 0; o.wade = W.wade; for (let a = 0; a < 3; a++) o.look[a] += (W.look[a] - o.look[a]) * (1 - Math.exp(-(water ? 14 : feet ? 15 : 10) * dt));
     for (let a = 0; a < 3; a++) { const blow = a ? 0 : -.012 * Math.min(12, s.speed || 0), to = clamp(blow - this.v[2][a] * .05, -.14, .14); o.hair[a] += (to - o.hair[a]) * (1 - Math.exp(-9 * dt)); } o.flap = Math.sin(time * (3 + (s.speed || 0))) * (.008 + .0016 * (s.speed || 0)); // hair trails the head and the wind of riding
     J.forEach((n, i) => o[n] = this.j[i]); return o;
   }
