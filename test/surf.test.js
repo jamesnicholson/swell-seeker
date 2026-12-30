@@ -87,6 +87,15 @@ test('paddling hands go forward through the air and back through the water', asy
   assert.ok(air > .5, `through the air ${air}`); assert.ok(wet < -.5, `through the water ${wet}`);
 });
 
+test('on their feet: looks into every turn both ways, folds and rises, keeps bones their length, and never locks up', async () => {
+  const { Actor } = await import('../src/render/actor.js'), cam = { x: 0, y: 3, z: 14 }, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const dir of [1, -1]) { const c = defaults(); setWave(c, 'point'); c.wave.direction = dir; const g = new Game(c, rng(34)), s = g.surfer, A = new Actor(), hips = [], twist = []; A.main.body = A.main.end = () => {}; let a0 = 0, into = 0, turns = 0, still = 0, n = 0, last = null, eyes = 0;
+    for (let k = 0; k < 120 * 60; k++) { const i = { x: 0, y: 0, a: false, b: false }, dx = g.wave.peak + 6 - s.x; if (s.mode === 'water') { if (Math.abs(dx) > 2 && s.z > 12) i.x = Math.sign(dx); else if (s.z > 0) i.y = 1; } else if (s.state === S.CATCH) i.a = s.popOff > -.02; else if (s.riding) { if (s.warned) i.y = 1; else carver(s, i); }
+      i.aP = i.a && !a0; a0 = i.a; g.step(i); s.events.length = 0; if (k % 2) continue; cam.x = s.x; cam.z = s.z + 14; A.update(s, { dir: g.wave.dir, px: 420, cam, R: [1, 0, 0], U: [0, 1, 0], F: [0, 0, -1], project: () => ({ x: 0, y: 0, w: 14, d: .5 }) }, g.wave, 1 / 60, g.time);
+      if (!s.riding || s.rideTime < 1) { last = null; continue; } const o = A.pose.out, B = g.wave.dir < 0 ? 1 : -1; n++; hips.push(o.pelvis[1]); twist.push(Math.abs(o.turn - o.hips)); if (Math.abs(s.lean) > .4) { turns++; into += o.look[2] * s.lean * B > 0; }
+      assert.ok(Math.abs(dist(o.pelvis, o.chest) - .465) < .06, 'back ' + dist(o.pelvis, o.chest)); for (const h of [o.handF, o.handB]) assert.ok(dist(h, o.chest) < .85, 'arm ' + dist(h, o.chest)); if (last) still += dist(last, o.handF) * 60 < .05; last = [...o.handF]; }
+    const p = (a, q) => a.sort((x, y) => x - y)[a.length * q | 0]; assert.ok(into / turns > .9, `dir ${dir} looks into ${into}/${turns}`); assert.ok(p(hips, .95) - p(hips, .05) > .2, 'legs work'); assert.ok(p(twist, .95) > .7, 'shoulders lead hips'); assert.ok(still / n < .05, 'hands never freeze'); } });
+
 // ---- kinds of wave ------------------------------------------------------------------------
 const { WAVES, setWave } = await import('../src/config.js'), kinds = Object.keys(WAVES);
 const rideKind = (kind, secs, seed = 34) => { let g; const l = play(seed, secs, (s, i) => { if (s.state === S.CATCH) i.a = s.popOff > -.02; else if (s.warned) i.y = 1; else carve(s, i); }, c => setWave(c, kind)); return l; };

@@ -107,6 +107,7 @@ export class Surfer {
     if (this.window) { this.late = .22; this.lateF = this.f; } else this.late = Math.max(0, (this.late || 0) - dt); // thumbs are a moment behind eyes
     if (this.loading) { if (inp.a) this.load = Math.min(1, this.load + dt / .55); else { this.loading = false; if (this.load > .4) this.release(this.load, c, Pw, inp); this.load = 0; } }
     if (this.whip > 0) { this.whip -= dt; want = -1.05; auto = false; }
+    this.aim = auto ? null : wrap(want - this.heading); // only the eyes and shoulders use this: they go first
     let d = wrap(want - this.heading); if (Math.abs(d) > 2.9 && this.turnDir) d = Math.abs(d) * this.turnDir; if (this.f < .2 && d < 0 && Math.abs(want) > 1.6 && this.heading < 1.5) d = -d; // no room to turn back through the trough: go round by way of the face
     if (w.segs.length && this.f > .9 && d > 0 && Math.abs(want) > 1.6 && this.heading < .6) d = -d; // nor up through the crest: come round by dropping down the face
     const hang = w.kind.nose && inp.b && inp.y <= .35 && c.age < .8; this.nose = damp(this.nose, hang ? 1 : 0, 4.5, dt); const maxW = (auto ? 2.6 : 4.9) * K.turn * (F.turn || 1) * (1 - .55 * this.nose) * (.55 + .45 * smooth(2, 7, this.speed)) * (this.whip > 0 ? 1.9 : 1), om = clamp(d * 9 * K.turn, -maxW, maxW);

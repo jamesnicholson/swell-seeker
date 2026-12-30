@@ -3,7 +3,7 @@
 // Extra channels: turn = how far the chest faces the nose (0 side-on stance, PI/2 square on), elbow = +1 up / -1 down,
 // pitch = nose lift, sink = metres the board sits below the surface, look = where the face points,
 // toe = 1 when the feet trail behind, roll = shoulders tipping side to side.
-import { S } from './surfer.js';
+import { S } from './surfer.js'; import { Stance } from './stance.js';
 import { clamp, lerp, smooth } from '../config.js';
 const J = ['pelvis', 'chest', 'head', 'handF', 'handB', 'footF', 'footB'];
 const W0 = [15, 14, 13, 10.5, 10.5, 17, 17], Z0 = [.72, .68, .62, .5, .5, .85, .85]; // spring rate and damping per joint
@@ -15,22 +15,17 @@ const P = {
   cling:  [[-.06,-.34,.4], [.02,.08,.3],    [.08,.36,.24],   [.3,.12,-.1],    [-.22,.12,-.08], [.12,-.95,.62],  [-.2,-1,.52]],
   popup:  [[-.16,.5,-.04],  [.14,.68,.02],   [.38,.88,.04],   [.34,.1,-.2],    [.26,.1,.24],    FF,              FB],
   stand:  [[-.12,.6,-.15],  [.02,1.0,.05],   [.15,1.29,.12],  [.56,.8,.06],    [-.42,.8,.28],  FF,              FB],
-  crouch: [[-.16,.43,-.2],  [.05,.79,.08],   [.21,1.05,.17],  [.6,.62,.1],     [-.44,.68,.28],  FF,              FB],
-  pump:   [[-.05,.66,-.1],  [.1,1.07,.07],   [.22,1.36,.12],  [.54,1.0,.08],   [-.32,1.02,.3],  FF,              FB],
-  tube:   [[-.22,.36,-.17], [.04,.69,.08],   [.21,.93,.16],   [.58,.54,.14],   [-.42,.74,-.3],  FF,              FB],
-  carveF: [[-.14,.42,-.2],  [.07,.76,.1],    [.24,1.0,.2],    [.5,.38,.34],    [-.42,.92,.04],  FF,              FB],
-  carveB: [[-.1,.46,.04],   [-.03,.86,-.08], [.08,1.15,-.05], [.36,.98,-.2],   [-.4,.7,-.22],   FF,              FB],
   indy:   [[-.1,.4,-.12],  [.05,.74,.12],   [.2,1.0,.14],    [.66,1.08,.0],   [-.06,.08,.26],  FF, FB],
   method: [[-.1,.42,.16],  [.06,.8,.08],    [.14,1.08,.12],  [.16,.08,-.24],  [-.6,1.36,.2],  FF, FB],
   tail:   [[-.24,.4,-.12], [-.12,.74,.08],  [.02,1.0,.1],    [.56,1.12,.2],   [-.84,.12,.06],  FF, FB],
   superman: [[-.34,.62,0], [.1,.56,0],      [.36,.7,0],      [.42,.1,-.24],   [.38,.1,.24],    [-1.16,.88,-.12],[-1.16,.78,.12]],
-  nose:   [[.93,.76,-.06],  [.86,1.16,0],    [.92,1.46,.04],  [1.3,1.0,.24],   [.5,1.16,-.3], [1.12,.1,-.05],  [.93,.1,.05]],
+  nose:   [[.93,.76,-.06],  [.86,1.16,0],    [.92,1.46,.04],  [1.28,1.0,.26],  [.42,1.06,.2], [1.12,.1,-.05],  [.93,.1,.05]],
   land:   [[-.18,.34,-.2],  [.08,.68,.1],    [.25,.92,.18],   [.58,.76,.22],   [-.46,.86,-.04], FF,              FB],
 };
 const mix = (a, b, t) => a.map((p, i) => p.map((v, k) => v + (b[i][k] - v) * t));
 const copy = p => p.map(v => [...v]), bump = (t, a, b, e = .35) => smooth(a, a + e, t) * (1 - smooth(b - e, b, t)); // 1 between a and b, eased
 export class Pose {
-  constructor() { this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, look: [1, 0, 0], wade: 1 }; }
+  constructor() { this.stance = new Stance(); this.j = copy(P.sit); this.v = P.sit.map(() => [0, 0, 0]); this.out = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, hair: [0, 0, 0], look: [1, 0, 0], wade: 1 }; this.w = { turn: 1.57, hips: .88, elbow: -1, pitch: .12, sink: .08, toe: 0, roll: 0, look: [1, 0, 0], wade: 1 }; }
   // Sitting astride the board, waiting. Small things keep happening; when a wave comes he sits up and watches it.
   sit(s, time, sea) {
     const q = copy(P.sit), w = this.w, T = time * .9, sin = Math.sin, near = s.z > 0 && !s.passed ? 1 - smooth(20, 34, s.z) : 0, calm = 1 - near, c = s.t % 17;
@@ -59,30 +54,25 @@ export class Pose {
       case S.FLOAT: if (s.passed && s.drop) { set(.4, [.9, -.15, .2]); return P.land; } return this.sit(s, time, sea);
       case S.PADDLE: case S.CATCH: { const q = this.paddle(s, time); if (st === S.CATCH) w.wade = 0; return q; }
       case S.RECOVER: { if (s.t > .65) return this.sit(s, time, sea); const q = copy(P.cling); q[5][0] += .15 * Math.sin(time * 6); q[6][0] -= .15 * Math.sin(time * 6); Object.assign(w, { turn: .6, toe: 1, roll: 0, elbow: 1, pitch: .04, sink: .06, look: [.5, .25, -.8], wade: 1, lift: 0 }); return q; }
-      case S.POPUP: { if (s.t < .2) { set(1.2, [1, .05, 0]); return P.popup; } set(.7); return P.crouch; }
-      case S.BARREL: { set(.62, [1, .08, .05]); const q = copy(P.tube); if (s.hand > .05) { const k = s.hand; q[4][0] += (-.5 - q[4][0]) * k; q[4][1] += (.72 - q[4][1]) * k; q[4][2] += (-.62 - q[4][2]) * k; } q[4][1] += Math.sin(s.t * 7) * .06; q[4][2] += Math.sin(s.t * 4.3) * .05; q[3][1] += Math.sin(s.t * 5) * .05; return q; }
-      case S.LAND: set(.4, [.9, -.15, .2]); return P.land;
-      case S.AIR: case S.TRICK: set(s.grab === 'superman' ? 1.57 : .35, [.8, -.35, .3]); w.toe = s.grab === 'superman' ? 1 : 0; return s.grab ? P[s.grab] : mix(P.stand, P.crouch, Math.min(1, .5 + Math.abs(s.flipV || 0) * .08));
+      case S.POPUP: if (s.t < .16) { set(1.2, [1, .05, 0]); return P.popup; } break; // hands down, feet under, then rise into the stance
+      case S.AIR: case S.TRICK: set(s.grab === 'superman' ? 1.57 : .35, [.8, -.35, .3]); w.toe = s.grab === 'superman' ? 1 : 0; if (s.grab) return P[s.grab]; break;
       case S.WIPE: { set(.3, [Math.cos(s.t * 9), 0, Math.sin(s.t * 9)], 1); const a = s.t * 17, n = Math.sin; return [[0,.5,0],[.12*n(a*.4),1,0],[.2*n(a*.4),1.3,0],[.5*n(a),1.45+.2*n(a*1.3),.35],[-.5*n(a*.8+1),1.4+.2*n(a),-.35],[.42*n(a*.9),-.2,.25],[-.45*n(a*.7+2),-.15,-.2]]; }
     }
-    // standing: look where the turn is going, open the shoulders into it, sink and rise with the face of the wave
-    const L = clamp(s.lean, -1, 1), a = Math.min(1, Math.abs(L) * 1.15), sin = Math.sin, lead = clamp((s.omega || 0) * .12, -.35, .35); set(.78 + .4 * L + lead * .5, [1, .02 - .1 * Math.abs(L), .14 + .75 * L + lead]); w.roll = -.08 - .24 * L; // eyes first, then shoulders, then hips
-    let q = mix(P.stand, P.crouch, Math.min(1, c * .9 + .42 + .1 * sin(time * 1.3))); if (s.pump > .16) q = mix(q, P.crouch, .8); else if (s.pump > 0) q = mix(q, P.pump, .9);
-    if (a > .08) q = mix(q, L > 0 ? P.carveF : P.carveB, a * .92);
-    if (s.stall) { for (const [i, k] of [[0, .16], [1, .15], [2, .11]]) q[i][0] -= k; q[3][1] += .08; q[4][1] -= .2; w.pitch = .1; }
-    if (s.nose > .02) { const n = smooth(0, 1, s.nose), step = n * (1 - n) * 4, wob = (s.wobble || 0) * sin(time * 9) * .1; q = mix(q, P.nose, n); q[5][1] += .1 * step; q[3][1] += wob; q[4][1] -= wob; q[1][0] -= .05 * (s.wobble || 0); w.turn = lerp(w.turn, 1.1, n); w.pitch -= .05 * n; } // cross-step up, ten over
-    // never quite still: weight rolls between the feet, hips and shoulders answer each other, hands float
-    const v = Math.min(1, s.speed / 9), loose = 1 - .6 * a, sway = sin(time * 1.7) * .028 * loose, bob = sin(time * 2.6 + .6) * .014 * loose, chat = sin(time * 19) * .007 * v;
-    q[0][0] += sway; q[1][0] += sway * .5; q[0][2] += sin(time * 1.1) * .018 * loose; q[1][2] -= sin(time * 1.1) * .014 * loose; q[0][1] += bob + chat; q[1][1] += bob * .8 + chat * .5; q[2][1] += bob * .5;
-    q[3][0] += sin(time * 1.9) * .03; q[3][1] += sin(time * 2.3 + 1) * .04; q[4][1] += Math.cos(time * 2.0) * .045; q[4][0] -= sway * .8; return q;
+    // on their feet: stance.js moves the body; walking to the nose is the one set piece on top of it
+    const t = this.stance, B = t.B; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; let q = t.build(s, B, FF, FB);
+    if (s.nose > .02) { const n = smooth(.1, 1, s.nose), wob = (s.wobble || 0) * Math.sin(time * 9) * .1, a = smooth(0, .42, s.nose), b = smooth(.3, .8, s.nose), c = smooth(.7, 1, s.nose), hop = k => 4 * k * (1 - k); const N = copy(P.nose), z = Math.sin(time * 1.5), y = Math.sin(time * 2.3 + 1), dip = .05 + .04 * Math.sin(time * 1.1); // up there: knees give, hips sway, the arms do the balancing
+      N[0][1] -= dip; N[1][1] -= dip * .9; N[2][1] -= dip * .8; N[0][2] += .04 * z; N[1][2] -= .03 * z; N[1][0] -= .05 + .02 * y; N[3][1] += .1 * z - dip; N[4][1] -= .12 * z + dip; N[3][2] += .06 * y; N[4][2] += .08 * y; q = mix(q, N, n); // cross-step: back foot over, front foot past it, back foot up beside it
+      q[6] = [lerp(lerp(-.47, .6, a), .93, c), .08 + .1 * (hop(a) + hop(c)), .05 * n + .13 * hop(a)]; q[5] = [lerp(.29, 1.12, b), .08 + .1 * hop(b), -.05]; q[3][1] += wob; q[4][1] -= wob; q[1][0] -= .05 * (s.wobble || 0); w.turn = lerp(w.turn, 1.1, n); w.pitch -= .05 * n; }
+    return q;
   }
-  update(s, dt, time, sea = [0, 0, -1]) {
+  update(s, dt, time, sea = [0, 0, -1], rip = 0, sky = null) {
+    const feet = s.riding || s.mode === 'floater' || s.mode === 'air' && !s.grab || s.state === S.POPUP && s.t >= .16, st = this.stance; st.B = s.wave && s.wave.dir < 0 ? 1 : -1; if (feet && dt > 0) st.step(s, st.B, dt, time, rip); else if (!feet) st.on = 0; this.out.sky = feet ? sky : null; const quick = feet ? lerp(1, 2.1, smooth(0, .4, st.on)) : 1;
     const T = this.target(s, time, sea), wild = s.state === S.WIPE, water = s.mode === 'water' || s.mode === 'recover', slow = s.state === S.FLOAT || s.state === S.RECOVER ? .62 : 1; let left = Math.min(dt, .1);
     while (left > 1e-6) { const h = Math.min(left, 1 / 120); left -= h; // damped springs, small fixed steps
-      for (let i = 0; i < 7; i++) { const w = W0[i] * (wild ? 1.8 : slow) * (s.state === S.PADDLE || s.state === S.CATCH ? (i === 3 || i === 4 ? 1.7 + 1.5 * Math.min(1, s.t * 3) : 1.7) : 1), z = Z0[i]; for (let a = 0; a < 3; a++) { const v = this.v[i]; v[a] += ((T[i][a] - this.j[i][a]) * w * w - 2 * z * w * v[a]) * h; this.j[i][a] += v[a] * h; } } }
+      for (let i = 0; i < 7; i++) { const w = W0[i] * quick * (i > 2 && i < 5 && quick > 1 ? 1.15 : 1) * (wild ? 1.8 : slow) * (s.state === S.PADDLE || s.state === S.CATCH ? (i === 3 || i === 4 ? 1.7 + 1.5 * Math.min(1, s.t * 3) : 1.7) : 1), z = Z0[i]; for (let a = 0; a < 3; a++) { const v = this.v[i]; v[a] += ((T[i][a] - this.j[i][a]) * w * w - 2 * z * w * v[a]) * h; this.j[i][a] += v[a] * h; } } }
     // the legs soak up bumps: a sudden drop leaves the body high, a landing folds it down
-    const o = this.out, vy = s.y; if (dt > 0) { const vel = (vy - (this.py ?? vy)) / dt, acc = clamp((vel - (this.pv ?? vel)) / dt, -40, 40); this.py = vy; this.pv = vel; if (s.riding) for (const i of [0, 1, 2, 3, 4]) this.v[i][1] -= clamp(acc, -25, 25) * dt * [.3, .34, .36, .42, .42][i]; }
-    const k = 1 - Math.exp(-(water ? 5 : 11) * dt), W = this.w; for (const n of ['turn', 'elbow', 'pitch', 'sink', 'toe', 'roll']) o[n] += (W[n] - o[n]) * k; o.lift = W.lift || 0; o.wade = W.wade; for (let a = 0; a < 3; a++) o.look[a] += (W.look[a] - o.look[a]) * (1 - Math.exp(-(water ? 6 : 10) * dt));
+    const o = this.out, vy = s.y; if (dt > 0) { const vel = (vy - (this.py ?? vy)) / dt, acc = clamp((vel - (this.pv ?? vel)) / dt, -40, 40); this.py = vy; this.pv = vel; if (s.riding) st.kick(clamp(acc, -25, 25) * dt * .3); }
+    const k = 1 - Math.exp(-(water ? 5 : feet ? 11 + 24 * smooth(0, .4, st.on) : 11) * dt), W = this.w; W.hips = feet ? W.hips : .25 + .4 * W.turn; for (const n of ['turn', 'hips', 'elbow', 'pitch', 'sink', 'toe', 'roll']) o[n] += (W[n] - o[n]) * k; o.lift = W.lift || 0; o.wade = W.wade; for (let a = 0; a < 3; a++) o.look[a] += (W.look[a] - o.look[a]) * (1 - Math.exp(-(water ? 6 : feet ? 15 : 10) * dt));
     for (let a = 0; a < 3; a++) { const blow = a ? 0 : -.012 * Math.min(12, s.speed || 0), to = clamp(blow - this.v[2][a] * .05, -.14, .14); o.hair[a] += (to - o.hair[a]) * (1 - Math.exp(-9 * dt)); } o.flap = Math.sin(time * (3 + (s.speed || 0))) * (.008 + .0016 * (s.speed || 0)); // hair trails the head and the wind of riding
     J.forEach((n, i) => o[n] = this.j[i]); return o;
   }

@@ -17,7 +17,7 @@ export class Actor {
     // The board lies on the water and rolls onto its inside rail; the body above it balances for itself.
     let ub = u; if (plan) { ub = norm(add(con.N, [0, 1, 0], .10)); ub = norm(add(ub, f, -dot(ub, f))); ub = rot(ub, f, -(s.lean || 0) * .62); } this.ub = norm(add(this.ub || ub, add(ub, this.ub || ub, -1), plan ? 1 - Math.exp(-22 * dt) : 1)); ub = norm(add(this.ub, f, -dot(this.ub, f)));
     let side = cross(f, u); if (wave.dir < 0) side = side.map(v => -v);                                   // regular foot: chest to the beach one way, to the wave the other
-    const j = this.pose.update(s, dt, time, [-f[2], 0, -side[2]]), y0 = s.y + (plan ? con.rip : water ? wave.bump(s.x, s.z) : 0) - (s.duck > 0 ? Math.sin(Math.min(1, s.duck / 1.1) * Math.PI) * .75 : 0);
+    const j = this.pose.update(s, dt, time, [-f[2], 0, -side[2]], plan ? con.rip : 0, [f[1], u[1], side[1]]), y0 = s.y + (plan ? con.rip : water ? wave.bump(s.x, s.z) : 0) - (s.duck > 0 ? Math.sin(Math.min(1, s.duck / 1.1) * Math.PI) * .75 : 0);
     const long = wave.kind.board?.l || 1, sprites = [], w = Math.max(4, -(dot(r.F, [r.cam.x - s.x, r.cam.y - s.y, r.cam.z - s.z]))), ppm = r.px / w;
     const mk = (f, u, side) => (x, y, z) => { const v = [f[0] * x + u[0] * y + side[0] * z, f[1] * x + u[1] * y + side[1] * z, f[2] * x + u[2] * y + side[2] * z]; return [dot(v, r.R) * ppm * r.dir, -dot(v, r.U) * ppm, -dot(v, r.F) * ppm]; };
     const put = (R, x, y, z, ghost, bias) => { const q = r.project(x, y, z), q2 = r.project(x + r.U[0] * 0 - r.F[0] * bias, y - r.F[1] * bias, z - r.F[2] * bias); if (q.w > .5) sprites.push({ key: R.key, img: R.img, size: R.size, px: q.x, py: q.y, depth: q2.d, ghost }); return q; };
