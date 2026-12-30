@@ -1,5 +1,6 @@
 // Rasterises the skeleton and board straight to pixels at game resolution. Four tones per material (the last is the low sun
 // catching an edge), outlines tinted by what they surround, and a real waterline: whatever is under the surface is seen through it.
+import { outline } from '../surfer/grab.js';
 const N = 208, C = N / 2;
 const hex = h => (255 << 24 | parseInt(h.slice(4), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0;
 //        shadow    body      light     sun edge  outline
@@ -40,7 +41,7 @@ export class SpriteRaster {
   tri(a, b, c, mat, tone) { const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) + C)), x1 = Math.min(N - 1, Math.ceil(Math.max(a[0], b[0], c[0]) + C)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]) + C)), y1 = Math.min(N - 1, Math.ceil(Math.max(a[1], b[1], c[1]) + C)), D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(D) < 1e-6) return;
     const M = MAT[mat]; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const px = x + .5 - C, py = y + .5 - C, u = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / D, v = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / D, w = 1 - u - v; if (u < -.02 || v < -.02 || w < -.02) continue; const z = u * a[2] + v * b[2] + w * c[2], i = y * N + x; if (z >= this.zb[i]) { this.zb[i] = z; this.buf[i] = M[tone]; this.id[i] = M.id; } } }
   board(f0, topFacing, B = {}) { const l = B.l || 1, wide = B.w || 1, A = B.a || 'teal', band = B.b || 'coral', f = (x, y, z) => f0(x * l, y, z * wide); // // f(x,y,z) board metres -> pixels
-    const n = 18, W = t => .285 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t + .06), t > 0 ? (B.round ? 4 : 2.1) : 3.4)), .58), Y = t => (t > 0 ? .13 : .06) * Math.pow(Math.abs(t), 3), S = [-1, -.62, -.12, .12, .62, 1];
+    const n = 18, W = t => outline(t, B.round), Y = t => (t > 0 ? .13 : .06) * Math.pow(Math.abs(t), 3), S = [-1, -.62, -.12, .12, .62, 1];
     const paint = (i, k) => !topFacing ? (k === 2 ? A : 'under') : i < 4 && i > 0 && k > 0 && k < 4 ? 'pad' : i === 12 || i === 13 ? band : i === 14 ? 'trim' : i > 14 ? A : k === 2 ? 'trim' : k === 0 || k === 4 ? 'deck' : 'deck';
     for (let i = 0; i < n; i++) { const t0 = i / n * 1.94 - 1, t1 = (i + 1) / n * 1.94 - 1; for (let k = 0; k < 5; k++) { const a = f(t0 * 1.02, Y(t0), W(t0) * S[k]), b = f(t1 * 1.02, Y(t1), W(t1) * S[k]), c = f(t1 * 1.02, Y(t1), W(t1) * S[k + 1]), d = f(t0 * 1.02, Y(t0), W(t0) * S[k + 1]), m = paint(i, k), tone = k === 2 && m === 'trim' && i < 14 ? 0 : k > 3 ? 2 : 1; this.tri(a, b, c, m, tone); this.tri(a, c, d, m, tone); }
       for (const s of [-1, 1]) this.capsule(f(t0 * 1.02, Y(t0) - .02, W(t0) * s), f(t1 * 1.02, Y(t1) - .02, W(t1) * s), .8, .8, i > 14 && topFacing ? A : 'deck'); }

@@ -58,11 +58,11 @@ export class Renderer {
     V[12] = -d(R) * X; V[13] = -d(U) * Y; V[14] = -d(F) * A + B; V[15] = -d(F); this.px = this.h / 2 / tanY;
   }
   project(x, y, z) { const V = this.vp, w = V[3] * x + V[7] * y + V[11] * z + V[15]; return { x: ((V[0] * x + V[4] * y + V[8] * z + V[12]) / w * .5 + .5) * this.w, y: (.5 - (V[1] * x + V[5] * y + V[9] * z + V[13]) / w * .5) * this.h, w, d: (V[2] * x + V[6] * y + V[10] * z + V[14]) / w }; }
-  weather(name, hour, k) { this.lit = this.light.toward(name, hour, k); this.phase = this.light.phase; tintSea(this.lit.water); }
+  weather(name, hour, k, sky) { this.lit = this.light.toward(name, hour, k, sky?.now); this.sky = sky; this.phase = this.light.phase; tintSea(this.lit.water); }
   // Upright: higher, and behind the breaking lip. When the next wave peels the other way the sun drifts across with the camera.
   sun() { const k = this.tall, az = (this.sunSide ?? 1) * (.06 + .46 * k) * -this.dir, el = (.154 + .15 * k) * this.lit.high, c = Math.cos(el); return [Math.sin(az) * c, Math.sin(el), -Math.cos(az) * c]; }
   use(P, g) { const gl = this.gl, u = P.u; gl.useProgram(P.p); const f = (k, v) => u[k] && gl.uniform1f(u[k], v);
-    f('uT', g.time); f('uOX', this.ox || 0); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uTall', this.tall); f('uFoam', g.foam ?? 1); if (u.uSun) gl.uniform3f(u.uSun, ...this.sun()); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0); f('uChop', g.wave.cfg.wave.chop);
+    f('uT', g.time); f('uOX', this.ox || 0); f('uScroll', g.wave.z); f('uTube', g.tube); f('uH', g.wave.cfg.wave.height * g.wave.size); f('uClose', g.wave.prof.closeAge); f('uDir', this.dir); f('uTall', this.tall); f('uFoam', g.foam ?? 1); if (u.uSun) gl.uniform3f(u.uSun, ...this.sun()); f('uPx', this.px); f('uWhite', Math.min(1.25, g.wave.cfg.wave.whitewater)); f('uFlash', g.flash || 0); const X = this.sky, N = X?.now; f('uChop', Math.max(g.wave.cfg.wave.chop, N ? N.wind * .32 : 0)); if (N) { f('uRain', N.rain); f('uHaze', N.haze); f('uWind', N.wind); f('uDrift', X.drift); f('uBolt', X.flash); }
     const L = this.lit; if (u['uW[0]']) gl.uniform3fv(u['uW[0]'], L.water); if (u['uS[0]']) gl.uniform3fv(u['uS[0]'], L.sky); for (const [n, v] of [['uGlow', L.glow], ['uFoamT', L.foam], ['uAmb', L.amb], ['uCloudT', L.cloud]]) if (u[n]) gl.uniform3f(u[n], ...v); f('uSunny', L.sun); f('uMoon', L.moon); f('uBed', L.bed); f('uCover', L.cover); f('uLand', L.land);
     if (u.uSwell) gl.uniform4f(u.uSwell, ...(g.swell || [0, 0, 0, 0])); if (u.uSurf) gl.uniform4f(u.uSurf, ...(g.surf || [0, 0, 0, 0])); if (u.uCam) gl.uniform3f(u.uCam, this.cam.x, this.cam.y, this.cam.z); if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, this.vp); if (u.uNoise) gl.uniform1i(u.uNoise, 0); }
   draw(g) {
@@ -76,7 +76,7 @@ export class Renderer {
     for (const s of g.sprites || []) if (s.ghost) this.sprite(s, g, true); // seen through the wave, but never through spray
     if (g.partCount) { this.use(P.part, g); gl.bindVertexArray(this.parts); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.partData, 0, g.partCount * 8); gl.drawArrays(gl.POINTS, 0, g.partCount); }
     gl.disable(gl.DEPTH_TEST);
-    if (g.tube > .02 || g.flash > .02) { this.use(P.post, g); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    if (g.tube > .02 || g.flash > .02 || this.sky?.now.rain > .02) { this.use(P.post, g); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.bindVertexArray(null);
   }
   sprite(s, g, ghost) { // s: {key, img, size, px, py, depth, dirty} px,py = screen pixel of the anchor (centre)

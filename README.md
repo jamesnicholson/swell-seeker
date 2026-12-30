@@ -25,6 +25,8 @@ closes on the surfer. A perfect pop-up is the fastest drop; early, late or no pr
 On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pump, or grab in the air. The buttons do the same jobs. Upright and sideways are both framed for play: turn the phone, or tap TURN if rotation is locked.
 
 The stick points where the board should go. Let go and the surfer trims on their own.
+The first bottom turn: after the pop-up the surfer rides the drop to the bottom, then leans into one long arc back up. Steer to start it sooner.
+The weather changes by itself as you surf. The dev panel (Tab, or DEV PANEL in the pause menu) can hold any one: Weather, next to Time of day.
 Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
 Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
@@ -37,11 +39,12 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 - `src/config.js` every tunable; the dev panel is generated from it
 - `WAVES` in `src/config.js` the kinds of wave: sections, feel, board, framing, look and goal. `SECTIONS` is what a stretch of wave can be
 - `src/surfer/goal.js` what each wave asks for, three stars. `src/render/looks.js` places and the clock: 24 h of sky, sun, moon and light
+- `src/render/weather.js` the weather: seven skies, what each place gets, and how one drifts into the next. Looks and sound only, the waves never read it. Clouds, coast and sail are banks at different distances in `SKY_FS`, so they slide by at different speeds
 - `src/surfer/flow.js` the flow meter. `src/session.js` heats. The Ride sliders (`cfg.ride`: flow, power, tube, sets) scale each feature; at 0 the riding is exactly as it was without them
 - `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
 - `src/wave/wave.js` the wave's life: peel, sections, closeout; builds the mesh and answers physics queries
-- `src/surfer/stance.js` how the body moves on its feet: springs pushed by the ride (eyes, then front arm and chest, then hips, back arm last). `afloat.js` is the same for sitting, paddling and the moves between. `fall.js` is wipeouts (four kinds, picked by what went wrong) and climbing back on. `pose.js` ties them together and holds the set pieces: grabs, nose riding. None of it is read by the physics
+- `src/surfer/stance.js` how the body moves on its feet: springs pushed by the ride (eyes, then front arm and chest, then hips, back arm last). `afloat.js` is the same for sitting, paddling and the moves between. `grab.js` is the four air grabs. `fall.js` is wipeouts (four kinds, picked by what went wrong) and climbing back on. `pose.js` ties them together and holds the set pieces, like nose riding. None of it is read by the physics
 - `src/surfer/` movement and state machine, trick names and combos, poses. No DOM or drawing
 - Upright has its own layout (`Hud.upright`): everything to read sits in the sky, the lower third is for thumbs. Add the page to the Home Screen on an iPhone, or pick FULL SCREEN on Android, to lose the browser bars
 - `src/render/camera.js` the view: where it sits in each phase, the upright swing between the curl and the wave ahead, and the safe zone that keeps the surfer in the picture. Sliders in `cfg.camera`: swing (0 = always look back at the curl) and react (speed, flow, power hits)

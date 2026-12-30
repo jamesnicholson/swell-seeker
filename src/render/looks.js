@@ -1,19 +1,20 @@
-// What you see is a place under a time of day. A place (one per kind of wave) owns the colour of its water, the weather, the
-// bottom and the coast. The clock owns the sky, the sun or moon, and the light that falls on everything. Both blend, never cut.
+import { homeSky } from './weather.js';
+// What you see is a place under a time of day. A place (one per kind of wave) owns the colour of its water, the
+// bottom and the coast; the weather comes over it (weather.js). The clock owns the sky, the sun or moon, and the light that falls on everything. Both blend, never cut.
 const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
 const ramp = (keys, n) => { const k = keys.split(' ').map(rgb); return Array.from({ length: n }, (_, i) => { const t = i / (n - 1) * (k.length - 1), a = Math.min(k.length - 2, t | 0), f = t - a; return k[a].map((v, c) => v + (k[a + 1][c] - v) * f); }).flat(); };
 const exact = keys => keys.split(' ').flatMap(rgb);
-// water: 12 steps, trough to crest. cover: cloud (-1 clear, 1 overcast). bed: 1 = coral showing through, -1 = sand. land: -1 none, 0 palms and a headland, 1 mountains
-const place = (water, o) => ({ water, sun: 1, cover: 0, bed: 0, land: 0, cloud: [1, 1, 1], foam: [1, 1, 1], ...o });
+// water: 12 steps, trough to crest. cloud: a tint on every cloud here. bed: 1 = coral showing through, -1 = sand. land: -1 none, 0 palms and a headland, 1 mountains
+const place = (water, o) => ({ water, bed: 0, land: 0, cloud: [1, 1, 1], foam: [1, 1, 1], ...o });
 export const PLACES = {
   gold:   place(exact('04102a 051c40 062c58 083f70 095586 0c6e99 1489a8 26a4b4 4abebe 78d6c8 acead4 defae8'), {}),
-  storm:  place(ramp('04070e 0a1826 12303f 235061 5d8b93 a9c4c4 e3ecea', 12), { sun: .28, cover: 1, land: -1, cloud: [.50, .56, .64], foam: [.90, .95, .98] }),
-  lagoon: place(ramp('0b5674 1080a0 22aebb 5fd8cf a6f0dc e6fff0', 12), { cover: -.6, bed: -1 }),
-  grey:   place(ramp('0f1e1d 1c3835 33584f 577f70 92ac98 d6e0cc', 12), { sun: .25, cover: .9, cloud: [.74, .78, .80], foam: [.96, .97, .92] }),
-  violet: place(ramp('14123e 2a2768 4a4796 7a74bc b4a2d4 f0d8e4', 12), { cover: .1 }),
-  haze:   place(ramp('1b2a20 2f4732 4f6a45 7f8d57 b9b77c f4eccb', 12), { sun: .85, cover: -.25, bed: -.5, foam: [1, .98, .92] }),
-  jade:   place(ramp('031d1c 063a34 0a5c4a 179070 5cc890 b4f0b4 ecffdc', 12), { cover: -.15, land: 1 }),
-  reef:   place(ramp('02083a 041a68 063c9e 0872d0 1fb8e8 8cecf6 e2ffff', 12), { cover: -.45, bed: 1, land: -1 }),
+  storm:  place(ramp('04070e 0a1826 12303f 235061 5d8b93 a9c4c4 e3ecea', 12), { land: -1, cloud: [.74, .78, .84], foam: [.90, .95, .98] }),
+  lagoon: place(ramp('0b5674 1080a0 22aebb 5fd8cf a6f0dc e6fff0', 12), { bed: -1 }),
+  grey:   place(ramp('0f1e1d 1c3835 33584f 577f70 92ac98 d6e0cc', 12), { cloud: [.95, .96, .96], foam: [.96, .97, .92] }),
+  violet: place(ramp('14123e 2a2768 4a4796 7a74bc b4a2d4 f0d8e4', 12), {}),
+  haze:   place(ramp('1b2a20 2f4732 4f6a45 7f8d57 b9b77c f4eccb', 12), { bed: -.5, foam: [1, .98, .92] }),
+  jade:   place(ramp('031d1c 063a34 0a5c4a 179070 5cc890 b4f0b4 ecffdc', 12), { land: 1 }),
+  reef:   place(ramp('02083a 041a68 063c9e 0872d0 1fb8e8 8cecf6 e2ffff', 12), { bed: 1, land: -1 }),
 };
 // [hour, name, sky horizon to overhead (9 steps), sun strength, sun height, moon, light on people and land, sun on water, clouds, whitewater, water: dimmed by, its bright end pulled to, how far]
 const T = (h, name, sky, sun, high, moon, amb, glow, cloud, foam, mul, hi, k) => ({ h, name, sky: ramp(sky, 9), sun, high, moon, amb, glow, cloud, foam, mul, hi: rgb(hi), k });
@@ -33,12 +34,12 @@ export const DAY = [
 const lerp = (a, b, t) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t;
 export function timeAt(hour) { const h = ((hour % 24) + 24) % 24; let i = 0; while (i < DAY.length - 1 && DAY[i + 1].h <= h) i++; const a = DAY[i], b = DAY[(i + 1) % DAY.length], f = (h - a.h) / ((b.h || 24) - a.h), t = f * f * (3 - 2 * f), o = { name: f < .5 ? a.name : b.name };
   for (const k in a) if (k !== 'name' && k !== 'h') o[k] = lerp(a[k], b[k], t); return o; }
-const lit = (p, d) => { // a place, under this light
-  const c = Math.max(0, p.cover), grey = d.sky.map((_, i) => { const j = i - i % 3, l = (d.sky[j] * .3 + d.sky[j + 1] * .55 + d.sky[j + 2] * .15); return l * p.cloud[i % 3] * 1.12; }), mul = (a, b) => a.map((v, i) => v * b[i]);
-  return { sun: p.sun * d.sun, high: d.high, moon: d.moon, cover: p.cover, bed: p.bed * (1 - .75 * d.moon), land: p.land, amb: mul(d.amb, [1, 1, 1].map((v, i) => 1 + (p.cloud[i] - 1) * .4)), glow: d.glow, cloud: mul(d.cloud, p.cloud), foam: mul(d.foam, p.foam),
-    sky: d.sky.map((v, i) => v + (grey[i] - v) * c * .72), water: p.water.map((v, i) => { const s = i / 3 | 0, k = d.k * (s / 11) ** 1.4 * (1 - .45 * c); return Math.min(255, v * d.mul[i % 3] * (1 - k) + d.hi[i % 3] * (.35 + .65 * s / 11) * k); }) };
+const lit = (p, d, w) => { // a place, under this light, in this weather
+  const c = Math.max(0, w.cover, w.haze * .45), tint = p.cloud.map((v, i) => v * w.tint[i]), grey = d.sky.map((_, i) => { const j = i - i % 3, l = (d.sky[j] * .3 + d.sky[j + 1] * .55 + d.sky[j + 2] * .15); return l * tint[i % 3] * 1.12; }), mul = (a, b) => a.map((v, i) => v * b[i]);
+  return { sun: w.sun * d.sun, high: d.high, moon: d.moon, cover: w.cover, bed: p.bed * (1 - .75 * d.moon), land: p.land, amb: mul(d.amb, [1, 1, 1].map((v, i) => 1 + (tint[i] - 1) * .4)), glow: d.glow, cloud: mul(d.cloud, tint), foam: mul(d.foam, p.foam),
+    sky: d.sky.map((v, i) => v + (grey[i] - v) * c * .72), water: p.water.map((v, i) => { const s = i / 3 | 0, k = d.k * (s / 11) ** 1.4 * (1 - .45 * c); const u = Math.min(255, v * d.mul[i % 3] * (1 - k) + d.hi[i % 3] * (.35 + .65 * s / 11) * k), j = i - i % 3, l = (p.water[j] * .3 + p.water[j + 1] * .55 + p.water[j + 2] * .15) * d.mul[i % 3]; return (u + (l - u) * c * .30) * (1 + (w.tint[i % 3] - 1) * .2); }) /* under cloud the water loses some of its colour */ };
 };
 export class Light { // the light right now, on its way to where it should be
-  constructor() { this.now = lit(PLACES.gold, timeAt(8.5)); }
-  toward(name, hour, k) { const d = timeAt(hour), to = lit(PLACES[name] || PLACES.gold, d), o = this.now; this.phase = d.name; for (const n in to) o[n] = lerp(o[n], to[n], k); return o; }
+  constructor() { this.now = lit(PLACES.gold, timeAt(8.5), homeSky('gold')); }
+  toward(name, hour, k, sky = homeSky(name)) { const d = timeAt(hour), to = lit(PLACES[name] || PLACES.gold, d, sky), o = this.now; this.phase = d.name; for (const n in to) o[n] = lerp(o[n], to[n], k); return o; }
 }

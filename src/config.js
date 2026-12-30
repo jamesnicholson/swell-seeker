@@ -84,6 +84,7 @@ export function defaults() {
   for (const g in SCHEMA) { o[g] = {}; for (const k in SCHEMA[g]) o[g][k] = SCHEMA[g][k][0]; }
   o.kind = o.now = 'classic'; // kind: a key of WAVES, or 'custom' once a wave slider is moved. now: the wave out there, whose character sliders keep
   o.clock = null; // an hour to hold the sun at, or null to let the day go by
+  o.sky = null; // a weather to hold (render/weather.js), or null to let it change
   o.wave.direction = 0; // 0 = alternate, 1 = right on screen, -1 = left on screen
   return o;
 }
