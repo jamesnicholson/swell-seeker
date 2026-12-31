@@ -34,6 +34,7 @@ export const SCHEMA = {
     weight: [1, 0, 1.5, 0.1, 'Body weight on the board (0 = off)'],
     assist: [0.5, 0, 1, 0.05, 'Help with weight (1 = surfer does it all)'],
     runout: [1, 0, 2, 0.1, 'Running out of wave (0 = never)'],
+    foam: [1, 0, 2, 0.1, 'Fight out of the foam (0 = off)'],
   },
   camera: {
     swing: [1, 0, 1.5, 0.1, 'Upright: swing to look ahead (0 = off)'],

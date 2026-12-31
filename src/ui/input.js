@@ -32,7 +32,7 @@ export class Input {
   up(id, clean) {
     if (clean) this.onLift && this.onLift();
     const s = this.stick; if (s && s.id === id) { this.stick = null; const now = performance.now(); if (clean && (now - s.t) / 1000 < FLICK) {
-      const mode = this.mode(); if (s.far > .3) { const l = Math.hypot(s.x, s.y) || 1; this.flick = { x: s.x / l, y: s.y / l, until: now + (mode === 'water' ? 450 : 320) }; if (mode === 'water') this.q.a = 1; } // a quick swipe carries on after the finger lifts
+      const mode = this.mode(); if (s.far > .3) { const l = Math.hypot(s.x, s.y) || 1; if (mode !== 'soup') this.flick = { x: s.x / l, y: s.y / l, until: now + (mode === 'water' ? 450 : 320) }; if (mode === 'water' || mode === 'soup') this.q.a = 1; } // a quick swipe carries on after the finger lifts
       else if (mode === 'air') this.grabUntil = now + 450; else this.q.a = 1; } } // tap: paddle, pop up, pump, or grab in the air
     this.btn.a.delete(id); this.btn.b.delete(id);
   }

@@ -2,7 +2,7 @@
 export const TRICKS = {
   bottom: ['BOTTOM TURN', 60], top: ['TOP TURN', 120], snap: ['SNAP', 220], carve: ['CARVE', 90], cutback: ['CUTBACK', 240],
   roundhouse: ['ROUNDHOUSE CUTBACK', 420], reentry: ['RE-ENTRY', 300], floater: ['FLOATER', 260], air: ['STRAIGHT AIR', 350],
-  drop: ['TAKE-OFF', 100], barrel: ['BARREL', 500], kickout: ['CLEAN KICK-OUT', 150], nose: ['HANG TEN', 170], over: ['OVER THE FOAM', 320], made: ['SECTION MADE', 200], power: ['POWER HIT', 240], spat: ['SPAT OUT', 600],
+  drop: ['TAKE-OFF', 100], barrel: ['BARREL', 500], kickout: ['CLEAN KICK-OUT', 150], nose: ['HANG TEN', 170], over: ['OVER THE FOAM', 320], broke: ['BROKE FREE', 260], made: ['SECTION MADE', 200], power: ['POWER HIT', 240], spat: ['SPAT OUT', 600],
 };
 export const GRABS = { indy: ['INDY', 180], method: ['METHOD', 240], tail: ['TAIL GRAB', 200], superman: ['SUPERMAN', 350] };
 export function nameAir({ spin, flip, grab, side }) {

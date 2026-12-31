@@ -5,7 +5,7 @@ import { S } from './surfer.js';
 import { clamp, damp, lerp, smooth } from '../config.js';
 const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, add = (a, b, k) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), blend = (a, b, k) => a.map((p, i) => p.map((v, n) => v + (b[i][n] - v) * k));
 const SPINE = .445, NECK = .315, ARM = .55, LEG = .86;
-const THROWN = /LIP|NOSE|SWALLOWED|FALLS|WHITEWATER$/, BADLY = /LANDED|ROTATED|GRAB/, INSIDE = /INSIDE/;
+const THROWN = /LIP|NOSE|SWALLOWED|FALLS|WHITEWATER$/, BADLY = /LANDED|ROTATED|GRAB/, INSIDE = /INSIDE|DRAGGED/;
 export const how = cause => /FLOPPED/.test(cause) ? 'slip' : BADLY.test(cause) ? 'slap' : INSIDE.test(cause) ? 'rolled' : THROWN.test(cause) ? 'thrown' : 'slip';
 // over: head toward the nose; tilt: head toward the beach; by: seconds to get there; into: when they meet the water
 const TURNS = { thrown: { over: 2.5, tilt: .5, by: .8, into: .54 }, slip: { over: -.4, tilt: -1.4, by: .6, into: .5 }, slap: { over: .75, tilt: 1.2, by: .55, into: .5 }, rolled: { over: -1.7, tilt: -.5, by: .8, into: .42 } };

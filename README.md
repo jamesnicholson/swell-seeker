@@ -32,6 +32,7 @@ The weather changes by itself as you surf. The dev panel (Tab, or DEV PANEL in t
 Weight: the stick is read from the board's point of view. In the drop, pull up to sit back and keep the nose clear; straight down buries it. While riding, a harder push leans harder, a softer one draws a longer turn that keeps its speed. The little board on screen shows your weight (dot) and where the wave wants it (ring). Android phones feel it too; where the browser cannot vibrate there is a soft knock instead.
 
 Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
+Caught in the foam: it drags you back and pulls you under, and steering will not save you. Tap fast, anywhere or on the button, to fill the ring and burst back out to the clean face; stop and it empties. Bigger waves pull harder, and so does every time after the first. Once the closeout is called there is no face left, so breaking free takes you out over the back.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
 Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
 Flow builds beside the curl and with linked moves, and drains on the shoulder. Full means more speed, spray and sound.
@@ -45,6 +46,7 @@ In the air: left/right spins, up/down flips, let go to spot the landing. Grab wi
 - `src/surfer/goal.js` what each wave asks for, three stars. `src/render/looks.js` places and the clock: 24 h of sky, sun, moon and light
 - `src/render/weather.js` the weather: seven skies, what each place gets, and how one drifts into the next. Looks and sound only, the waves never read it. Clouds, coast and sail are banks at different distances in `SKY_FS`, so they slide by at different speeds
 - `src/surfer/weight.js` where the surfer's weight is, where it should be, the nose and the grip of the rail (`cfg.ride.weight`, 0 = off; `cfg.ride.assist`). `src/ui/haptics.js` turns it into vibration (`cfg.touch.haptics`)
+- `src/surfer/soup.js` the fight to get out of the foam (`cfg.ride.foam`, 0 = off)
 - `src/surfer/flow.js` the flow meter. `src/session.js` heats. The Ride sliders (`cfg.ride`: flow, power, tube, sets) scale each feature; at 0 the riding is exactly as it was without them
 - `src/wave/profile.js` cross-section keyframes, by a section's age since its lip pitched
 - `src/render/track.js` the line the board cuts in the water; `actor.js` `contact()` is where the board meets the wave
