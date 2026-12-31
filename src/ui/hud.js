@@ -45,7 +45,7 @@ export class Hud {
     if (s.riding || s.state === S.POPUP) { const v = Math.min(1, s.speed / (s.feel.drag < .6 ? 18 : 13)); c.fillStyle = INK; c.fillRect(W / 2 - 41, H - 13, 82, 6); c.fillStyle = s.speed > 9 ? GOLD : s.speed < 4 ? CORAL : TEAL; c.fillRect(W / 2 - 40, H - 12, Math.round(80 * v), 4); if (s.cfg.ride.flow) this.meter(W / 2 - 40, H - 19, 80, s.flow.v, s.flow.hot && game.time * 6 % 1 < .5 ? CREAM : s.flow.hot ? GOLD : s.flow.near > .3 ? TEAL : CORAL, 'FLOW'); if (s.balance < .7 && !s.leaving && !s.soup.on && !(s.edge.k >= .22)) text(c, 'BALANCE!', W / 2, H - 31, CORAL, 1, .5); }
     }
     if (s.mode === 'water' && !over) { this.lineup(game, r, s, w, W, H, tall, input); this.sets(game, s, w, W, H, tall, T); }
-    if (s.soup.on) this.fight(r, s, app.actor?.mid, tall, my, input.touch);
+    if (s.soup.on) this.fight(r, s, tall, my, input.touch);
     if (!over) this.shout(app, s, dt);
     this.dirNow = w.dir; if (gauge && !over) { if (tall) this.stance(s, Math.round(W / 2), T + 90); else this.stance(s, Math.round(W / 2 - 116), H - 14); }
     if (s.state === S.CATCH) this.popRing(r, s, W, H, input.touch, tall, my);
@@ -87,9 +87,8 @@ export class Hud {
     const cols = H > W ? 1 : 2, n = Math.ceil(rows.length / cols), h = 34, top = Math.round((H - n * h) / 2) + 14; this.menu = []; c.fillStyle = 'rgba(4,16,42,.88)'; c.fillRect(0, 0, W, H); text(c, 'PAUSED', W / 2, top - 38, CREAM, 3, .5); rows.forEach(([t, f], i) => { this.pill(W / 2 - 90 + (cols > 1 ? (i / n | 0) * 196 - 98 : 0), top + i % n * h, 180, 26, t, f, 4, t.length > 14 ? 1 : 2); });
   }
   meter(x, y, w, v, col, label) { const c = this.c; c.fillStyle = INK; c.fillRect(x - 1, y - 1, w + 2, 4); c.fillStyle = col; c.fillRect(x, y, Math.round(w * Math.min(1, v)), 2); if (label) text(c, label, x - 5, y - 3, col, 1, 1); }
-  fight(r, s, at, tall, my, touch) { // the foam has you: a ring to fill by tapping, and it empties by itself
-    const c = this.c, k = s.soup, v = Math.max(0, Math.min(1, k.grip)), W = r.w, q = r.project(...(at || [s.x, s.y + .7, s.z])), hit = k.beat < .07, col = v < .3 ? CORAL : GOLD, R0 = hit ? 25 : 23, w = tall ? 150 : 120;
-    for (const [R, cl, n] of [[R0 + 2, INK, 160], [R0 + 1, 'rgba(4,16,42,.6)', 160], [R0, 'rgba(4,16,42,.6)', 160], [R0 + 1, col, 160 * v], [R0, col, 160 * v]]) { c.fillStyle = cl; for (let a = 0; a < n; a++) { const t = a / 160 * 6.2832 - 1.5708; c.fillRect(Math.round(q.x + Math.cos(t) * R), Math.round(q.y + Math.sin(t) * R), 1, 1); } }
+  fight(r, s, tall, my, touch) { // the foam has you: a bar to fill by tapping, and it empties by itself
+    const c = this.c, k = s.soup, v = Math.max(0, Math.min(1, k.grip)), W = r.w, hit = k.beat < .07, col = v < .3 ? CORAL : GOLD, w = tall ? 150 : 120;
     const y = tall ? my : my - 4; text(c, touch ? 'TAP FAST!' : 'HIT SPACE FAST!', W / 2, y - (hit ? 2 : 0), this.shownT % .24 < .12 ? GOLD : CREAM, tall && touch ? 4 : tall ? 3 : 2, .5); const b = y + (tall ? 34 : 18), x = Math.round((W - w) / 2);
     c.fillStyle = INK; c.fillRect(x - 1, b - 1, w + 2, 8); c.fillStyle = col; c.fillRect(x, b, Math.round(w * v), 6); }
   quiet(s) { return s.soup.on || s.weight.digging; }
@@ -100,7 +99,7 @@ export class Hud {
     c.fillStyle = bad && e.which === 'deep' ? CORAL : CREAM; const fw = Math.round(3 + (w - 6) * .24); for (let i = 0; i < fw; i++) R(X + i, y + (i * 7 % 3), 1, h - (i * 5 % 4)); // the foam ball, behind
     const gx = X + fw + 1, gt = Math.round(at(.58)), gb = Math.round(at(.25)); c.fillStyle = bad ? '#b98f4a' : GOLD; R(gx, gt, w - fw - 1, 1); R(gx, gb, w - fw - 1, 1); R(gx, gt, 1, gb - gt); R(X + w - 1, gt, 1, gb - gt + 1);
     c.fillStyle = INK; R(dx - 2, dy - 2, 5, 5); c.fillStyle = bad ? CORAL : CREAM; R(dx - 1, dy - 1, 3, 3); }
-  where(s, x, y, big) { const e = s.edge; if (e.k < .22) { text(this.c, 'X' + (.7 + s.depth).toFixed(1), x, y, GOLD, 1, .5); return 11; } text(this.c, e.which === 'high' ? 'TOO HIGH - DROP DOWN' : e.which === 'low' ? 'TOO LOW - CLIMB' : 'TOO DEEP - PUMP OUT', x, y, this.shownT % .24 < .16 ? CORAL : CREAM, big, .5); return 8 * big + 4; }
+  where(s, x, y, big) { const e = s.edge; if (e.k < .22) { text(this.c, 'X' + (.7 + s.depth).toFixed(1), x, y, GOLD, 1, .5); return 11; } text(this.c, e.which === 'high' ? 'TOO HIGH - DROP DOWN' : e.which === 'low' ? 'TOO LOW - CLIMB' : s.warned ? 'CLOSING - GO UP AND OVER' : 'TOO DEEP - PUMP OUT', x, y, this.shownT % .24 < .16 ? CORAL : CREAM, big, .5); return 8 * big + 4; }
   shout(app, s, dt) { // what the surfer makes of it, in a bubble by their head: the landing is on, or it really is not
     const m = mood(s), b = this.bub ||= { t: '', age: 9, k: 0 }, say = m && m.k === 'bad' ? 'UH OH!' : m && m.near || s.state === S.LAND && b.t === 'WOOO!' && s.t < .35 ? 'WOOO!' : ''; if (!app.paused) b.age += dt;
     if (say && (b.t !== say || b.age > .45)) { if (b.t !== say || b.age > .6) b.k = 0; b.t = say; b.age = 0; } else if (say) b.age = Math.min(b.age, .2); if (!b.t || b.age > .45 || !['air', 'ride'].includes(s.mode)) { b.t = ''; return; } b.k = Math.min(1, b.k + dt * 9);
@@ -120,7 +119,7 @@ export class Hud {
   }
   sets(game, s, w, W, H, tall, T = 0) { // what is coming: this wave and the two behind it
     const k = s.cfg.ride.sets, c = this.c, q = game.queue; if (!k || s.passed) return; if (!this.pops.length) { const o = tall ? T + 4 : 0; text(c, 'SET', 10, 30 + o, TEAL); for (let i = 0; i < 3; i++) { const h = Math.round(9 + ((q[i] ?? 1) - 1) * 26), x = 34 + i * 13; c.fillStyle = INK; c.fillRect(x - 1, 41 + o - h, 11, h + 2); c.fillStyle = q[i] > 1.05 ? GOLD : i ? 'rgba(255,246,220,.55)' : CREAM; c.fillRect(x, 42 + o - h, 9, h); if (!i) { c.fillStyle = CREAM; c.fillRect(x + 1, 45 + o, 7, 1); } } }
-    if (s.z > 14 && s.z < 75 && !s.letGo) { const v = q[0], m = s.combo.scale.toFixed(1), next = q[1] > v + .05; text(c, v > 1.05 ? 'SET WAVE! POINTS X' + m : v < .95 ? 'SMALL ONE X' + m + (next ? ' - PASS?' : '') : next ? 'GOOD ONE - BIGGER BEHIND' : 'GOOD ONE', W / 2, tall ? Math.round(H * .45) - 12 : H - 42, v > 1.05 ? GOLD : CREAM, 1, .5); }
+    if (s.z > 14 && s.z < 75 && !s.letGo) { const v = q[0], m = s.combo.scale.toFixed(1), next = q[1] > v + .05; text(c, v > 1.05 ? 'SET WAVE! POINTS X' + m : v < .95 ? 'SMALL ONE X' + m + (next ? ' - PASS?' : '') : next ? 'GOOD ONE - BIGGER BEHIND' : 'GOOD ONE', W / 2, tall ? Math.round(H * .45) - 12 : Math.round(H * .46), v > 1.05 ? GOLD : CREAM, 1, .5); }
   }
   lineup(game, r, s, w, W, H, tall, input) { // in the water: where to sit, when it arrives, and whether you are paddling hard enough
     const c = this.c, sx = w.peak + 6, dz = s.z, dx = sx - s.x, off = Math.abs(dx) > 3.5; let need = 0;
@@ -128,11 +127,11 @@ export class Hud {
       if (off) { const q = r.project(sx, w.surfaceY(w.sample(sx), dz) + 1.3, dz), b = Math.round(Math.sin(game.time * 6) * 2), x = Math.max(32, Math.min(W - 32, q.x)), B = input.layout(), y = Math.max(70, Math.min(tall ? B.a.y - 44 : input.touch && x > B.b.x - 50 ? B.a.y - 40 : game.session && x < 120 ? H - 128 : H - 60, q.y)); c.fillStyle = INK; for (let i = 0; i < 7; i++) c.fillRect(x - 7 + i, y + b - 1 + i, 14 - i * 2, 2); c.fillStyle = GOLD; for (let i = 0; i < 5; i++) c.fillRect(x - 5 + i, y + b + i, 10 - i * 2, 1); text(c, 'TAKE-OFF', x, y + b - 11, GOLD, 1, .5); w.sample(s.x); }
       const eta = (dz - 7) / w.speed, now = eta < 1.7; need = now ? s.need : 0; const right = dx * w.dir > 0;
       if (tall) { const y = Math.round(H * .45), col = now ? s.momentum < need ? CORAL : GOLD : off ? CREAM : TEAL; text(c, now ? s.momentum < need ? 'PADDLE HARDER!' : 'KEEP PADDLING!' : off ? (right ? 'PADDLE RIGHT >' : '< PADDLE LEFT') : 'GOOD SPOT', W / 2, y, col, 2, .5); if (!now && !off) text(c, 'WAVE IN ' + Math.ceil(eta), W / 2, y + 18, CREAM, 1, .5); }
-      else text(c, now ? s.momentum < need ? 'PADDLE HARDER!' : 'KEEP PADDLING!' : off ? (right ? 'PADDLE RIGHT >' : '< PADDLE LEFT') : 'GOOD SPOT - WAVE IN ' + Math.ceil(eta), W / 2, H - 28, now ? s.momentum < need ? CORAL : GOLD : off ? CREAM : TEAL, now ? 2 : 1, .5);
+      else text(c, now ? s.momentum < need ? 'PADDLE HARDER!' : 'KEEP PADDLING!' : off ? (right ? 'PADDLE RIGHT >' : '< PADDLE LEFT') : 'GOOD SPOT - WAVE IN ' + Math.ceil(eta), W / 2, Math.round(H * .46) + 12, now ? s.momentum < need ? CORAL : GOLD : off ? CREAM : TEAL, now ? 2 : 1, .5);
     }
     if (s.passed && !need) return; // going back over it: nothing to paddle for yet
     if (tall) { if (s.momentum < .03 && !need) return; const y = Math.round(H * .45) + (need ? 19 : 29); c.fillStyle = INK; c.fillRect(W / 2 - 61, y - 1, 122, 7); c.fillStyle = need && s.momentum < need ? CORAL : s.momentum > .5 ? GOLD : TEAL; c.fillRect(W / 2 - 60, y, Math.round(120 * s.momentum), 5); if (need) { c.fillStyle = CREAM; c.fillRect(Math.round(W / 2 - 60 + 120 * need), y - 3, 2, 11); } return; }
-    c.fillStyle = INK; c.fillRect(W / 2 - 31, H - 11, 62, 5); c.fillStyle = need && s.momentum < need ? CORAL : s.momentum > .5 ? GOLD : TEAL; c.fillRect(W / 2 - 30, H - 10, Math.round(60 * s.momentum), 3); if (need) { c.fillStyle = CREAM; c.fillRect(Math.round(W / 2 - 30 + 60 * need), H - 12, 1, 7); }
+    const by = Math.round(H * .46) + (need ? 32 : 25); /* over open water, never across the surfer below */ c.fillStyle = INK; c.fillRect(W / 2 - 31, by - 1, 62, 5); c.fillStyle = need && s.momentum < need ? CORAL : s.momentum > .5 ? GOLD : TEAL; c.fillRect(W / 2 - 30, by, Math.round(60 * s.momentum), 3); if (need) { c.fillStyle = CREAM; c.fillRect(Math.round(W / 2 - 30 + 60 * need), by - 2, 1, 7); }
   }
   popRing(r, s, W, H, touch, tall, my) { // a ring closes on the surfer: press as it meets the inner circle
     const c = this.c, q = r.project(s.x, s.y + .5, s.z), d = s.popOff, hot = Math.abs(d) <= s.perfect, R0 = 17, ring = (R, col, n) => { c.fillStyle = col; for (let a = 0; a < n; a++) c.fillRect(Math.round(q.x + Math.cos(a / n * 6.2832) * R), Math.round(q.y + Math.sin(a / n * 6.2832) * R), 1, 1); };

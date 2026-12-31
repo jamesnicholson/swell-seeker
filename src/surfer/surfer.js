@@ -103,7 +103,7 @@ export class Surfer {
     const fz = this.z; this.ease(dt);
     const soup = this.soup.step(dt, inp, c), surge = this.soup.surge > 0; if (!this.riding || this.passed) return; if (soup) inp = { ...inp, a: false, aP: false, b: false }; // it has you: thumbs are for tapping out
     this.leaveUp = inp.y > .35 && (this.warned || !!inp.b && c.age < .95); // asked to go over the top and out
-    this.covered = hollow && c.age > .42 && c.age < closeA + .3 && this.f < (this.cfg.ride.tube && this.tubeTime && !this.leaveUp ? 1 : .82); // up by the lip is still inside it, unless they mean to leave over the top
+    this.covered = hollow && c.age > .42 && c.age < closeA + .3 && this.f < (this.cfg.ride.tube && this.covered && !this.leaveUp ? 1 : .82); // up by the lip is still inside it, unless they mean to leave over the top
     const bw = this.weight, wk = this.cfg.ride.weight; const falling = this.first > .5 && this.heading < -.2; bw.step(dt, this, inp, falling); if (bw.under && falling) return this.wipe('NOSE DIVE');
     // steering: the stick points where the board should go; let go and the surfer trims by themselves
     const mag = Math.hypot(inp.x, inp.y); let want, auto = mag < .22;
@@ -115,10 +115,10 @@ export class Surfer {
     // hold PUMP and the legs load up like a spring; let go at the lip and it all comes out through the fins
     const Pw = this.cfg.ride.power; if (inp.aP && Pw) this.loading = true; if (!Pw || this.covered || this.nose > .4) { this.loading = false; this.load = 0; }
     if (this.window) { this.late = .22; this.lateF = this.f; } else this.late = Math.max(0, (this.late || 0) - dt); // thumbs are a moment behind eyes
-    if (this.loading) { if (inp.a) this.load = Math.min(1, this.load + dt / .55); else { this.loading = false; if (this.load > .4) this.release(this.load, c, Pw, inp); this.load = 0; } }
+    if (this.loading) { if (inp.a) this.load = Math.min(1, this.load + dt / .55); else { this.loading = false; if (this.load > .4) this.release(this.load, c, Pw, inp); this.load = 0; if (!this.riding) return; } }
     if (this.whip > 0) { this.whip -= dt; want = -1.05; auto = false; }
     this.aim = auto ? null : wrap(want - this.heading); // only the eyes and shoulders use this: they go first
-    let d = wrap(want - this.heading); if (Math.abs(d) > 2.9 && this.turnDir) d = Math.abs(d) * this.turnDir; if (this.f < .2 && d < 0 && Math.abs(want) > 1.6 && this.heading < 1.5) d = -d; // no room to turn back through the trough: go round by way of the face
+    let d = wrap(want - this.heading); if (Math.abs(d) > 2.9 && this.turnDir) d = Math.abs(d) * this.turnDir; if (this.f < .2 && d < 0 && Math.abs(want) > 1.6 && this.heading < 1.5) d = -d; if (this.f < .2 && d > 0 && Math.abs(want) < 1.6 && this.heading < -1.6) d -= 2 * Math.PI; // no room to turn back through the trough: go round by way of the face, whichever way they are coming home
     if (w.segs.length && this.f > .9 && d > 0 && Math.abs(want) > 1.6 && this.heading < .6) d = -d; // nor up through the crest: come round by dropping down the face
     if (this.f > .8 && d < 0 && Math.abs(want) < 1.3 && Math.abs(this.heading) > 2.5) d = -d; // coming home from a cutback up by the lip: carve down and round, or the lip holds you there
     const hang = w.kind.nose && inp.b && inp.y <= .35 && c.age < .8; this.nose = damp(this.nose, hang ? 1 : 0, 4.5, dt); const maxW = (auto ? 2.6 : 4.9) * K.turn * (F.turn || 1) * (1 - .55 * this.nose) * (.55 + .45 * smooth(2, 7, this.speed)) * (this.whip > 0 ? 1.9 : 1) * (first ? lerp(1, .34, smooth(.3, 1, this.first)) : 1) * (wk ? lerp(1, .5 + .5 * bw.push, Math.min(1, wk)) : 1), om = clamp(d * 9 * K.turn, -maxW, maxW);
@@ -141,7 +141,7 @@ export class Surfer {
     if (this.covered) acc += (Math.min(9, w.peelAt(this.x)) * (this.driveT > 0 ? 1.24 : inp.x > .5 ? .99 : this.cfg.ride.tube ? lerp(.83, .86 - .1 * closeA, Math.min(1, this.cfg.ride.tube)) : .83) + (inp.b ? -2.2 : 0) - this.speed) * 2.6;        // the tube carries you if you hold a line
     { const pl = Math.min(w.cfg.wave.peelSpeed * 1.3, w.peelAt(this.x)); if (soup) acc = (pl * (.78 + .26 * this.soup.grip) / Math.max(.5, along) - this.speed) * 3; else if (surge) acc = Math.max(acc, (Math.min(14.5, pl * 1.95) - this.speed) * 5); } // dragged back while it has you, fired out when you win
     this.speed = Math.max(this.covered && this.cfg.ride.tube ? 2.2 : .4, this.speed + acc * dt); /* the tube never lets you stop: hang back and you slide into the foam ball */ this.x += along * this.speed * dt; this.f += up * this.speed * dt / c.L * (this.covered && this.cfg.ride.tube && up > 0 && !this.leaveUp ? lerp(1, .5, smooth(.56, .72, this.f)) : 1); /* the wall overhangs up there: slow going, time to think again */
-    if (this.f < .1) { this.f = .1; if (up < 0) { this.heading = damp(this.heading, along >= 0 ? 0 : Math.PI, 9, dt); this.speed *= Math.exp(-.35 * dt); } }
+    if (this.f < .1) { this.f = .1; if (up < 0) { this.heading = wrap(this.heading + wrap((along >= 0 ? 0 : Math.PI) - this.heading) * (1 - Math.exp(-9 * dt))); /* the short way round */ this.speed *= Math.exp(-.35 * dt); } }
     if (!this.warned && w.end - this.x < Math.max(34, this.speed * 3.8)) { this.warned = true; this.emit('closeout'); }
     // the lip
     const over = inp.y > .35 && (this.warned || inp.b); // going up and over: any time once the closeout is called, or with stall held
@@ -162,10 +162,10 @@ export class Surfer {
     if (this.covered) { if (!this.tubeTime) this.emit('barrelIn'); this.inTube(dt, c, closeA); this.outT = 0; this.tubeTime += dt; this.goal.run.tube += dt; if (this.tubeTime > .8 && seg?.type === 'barrel') this.made(seg); if (!this.cfg.ride.tube) this.balance -= Math.max(0, Math.abs(this.f - .4) - .24) * 3.2 * dt * (1.4 - K.forgiving); if (!this.riding) return; this.combo.timer = Math.max(this.combo.timer, 1.5); }
     else if (this.tubeTime && c.age < .4 && ((this.outT += dt) > 1 || c.age < -.5)) this.barrelOut(true); // properly clear of the lip
     // danger
-    if (hollow && c.age > closeA + .25) return this.wipe(this.tubeTime ? 'SWALLOWED BY THE BARREL' : 'CAUGHT IN THE WHITEWATER');
-    if (this.cfg.ride.foam && !hollow) { if (c.age > 4.4 && !soup && !surge) return this.wipe('CAUGHT IN THE WHITEWATER'); } // soup.js does the rest
+    if (hollow && c.age > closeA + .25) return this.wipe(this.warned && this.cfg.ride.tube ? 'SWALLOWED AS IT CLOSED OUT' : this.tubeTime ? 'SWALLOWED BY THE BARREL' : 'CAUGHT IN THE WHITEWATER');
+    if (this.cfg.ride.foam && !hollow) { if (c.age > 4.4 && !soup && !surge && !this.soup.wet) return this.wipe('CAUGHT IN THE WHITEWATER'); } // soup.js does the rest
     else if (!hollow && c.age > (w.segs.length ? 1.25 : .9)) { this.balance -= dt * (foam ? .58 : w.segs.length ? .5 + .25 * (c.age - 1.25) : .55 + .5 * (c.age - .9)); this.speed *= Math.exp(-.5 * dt); if (c.age > (foam ? 4.4 : 3.4)) return this.wipe('CAUGHT IN THE WHITEWATER'); }
-    if (hollow && (!w.segs.length || c.hollow > .85) && c.age > .55 && fz > c.Z[R_TIP] - .25) return this.wipe('LIP ON THE HEAD');
+    if (!this.cfg.ride.tube && hollow && (!w.segs.length || c.hollow > .85) && c.age > .55 && fz > c.Z[R_TIP] - .25) return this.wipe('LIP ON THE HEAD');
     if (Math.abs(this.omega) > 3.6 * Math.max(1, F.turn || 1) && this.speed < 3.4) this.balance -= dt * 1.1;
     if (this.runningOut(dt, c, along)) return;
     this.low = this.speed < 1.6 ? this.low + dt : 0;
@@ -209,14 +209,14 @@ export class Surfer {
   }
   // Every big hit at the lip costs some balance, more where it is already throwing. One is always fine; hit after hit without settling and it throws you
   hitCost(k, age) { return this.cfg.ride.risk * k * lerp(.34, .72, smooth(-1.4, -.1, age)) * lerp(1.2, .8, this.cfg.surfer.forgiving); }
-  get rash() { return this.f > .6 && this.hitCost(this.load, this.age) >= this.balance; } // letting go now would throw you
+  get rash() { return this.f > .6 && this.hitCost(this.load, this.age) * 1.1 >= this.balance - .04; } // letting go now would throw you
   greedy(k, c) { if (!this.cfg.ride.risk) return false; this.balance -= this.hitCost(k, c.age); if (this.balance > 0) return false; this.wipe('TOO GREEDY! THROWN BY THE LIP'); return true; }
   get depth() { const e = this.wave.prof.closeAge; return smooth(.45, e + .1, this.age); } // 0 at the mouth of the tube, 1 with the foam ball at your heels
   inTube(dt, c, closeA) { // the deeper you sit the more it pays, the tighter the line, and every so often the tube breathes out
-    const T = this.cfg.ride.tube; if (!T) return; const deep = this.depth; if (!this.tubeTime) { this.deep = this.deepT = this.sweetT = 0; this.spit = { t: 2 + (Math.abs(this.wave.seed) * 7.3 + this.stats.barrels) % 1 * 1.2 }; }
+    const T = this.cfg.ride.tube; if (!T) return; const deep = this.depth; if (!this.tubeTime) { this.deep = this.deepT = this.sweetT = this.inT = 0; this.spit = { t: 2 + (Math.abs(this.wave.seed) * 7.3 + this.stats.barrels) % 1 * 1.2 }; }
     this.deep = (this.deep || 0) + (deep + .25 * this.hand) * dt; this.balance += this.hand * .3 * dt; // fingers in the wall steady you
-    const E = this.edge, on = Math.min(1, (this.tubeTime + dt) * 2.5); if (E.k < .1) this.sweetT += dt; if (E.which === 'deep') this.deepT += dt; // a moment to settle in before any of it bites
-    if (E.which === 'high' && this.f > .9 && this.tubeTime > .3) return this.wipe(E.cause);
+    const E = this.edge; this.inT = this.outT ? 0 : (this.inT || 0) + dt; const on = Math.min(1, this.inT * 2.5); if (E.k < .1) this.sweetT += dt; if (E.which === 'deep') this.deepT += dt; // a moment to settle in before any of it bites
+    if (E.which === 'high' && this.f > .9 && this.inT > .45) return this.wipe(E.cause);
     this.balance -= T * on * E.k * { high: 1.75, low: 1.35, deep: this.driveT > 0 ? .5 : 1.6 }[E.which || 'low'] * lerp(1.25, .85, this.cfg.surfer.forgiving) * dt; // pumping for daylight is the way out of the deep end
     const p = this.spit; p.t -= dt; if (!p.warned && p.t < 1.5) { p.warned = true; this.emit('spitWarn'); }
     if (p.t <= 0) { const out = deep < .5; this.emit('spit', { out }); if (out) { this.speed += 2.5; this.score('spat', .7 + .3 * T); } else this.balance = Math.max(.12, this.balance - .35 * T); p.t = 3.6; p.warned = false; }
@@ -225,7 +225,7 @@ export class Surfer {
   get edge() {
     const T = this.cfg.ride.tube; if (!T || !this.covered) return { k: 0, which: '', cause: '' };
     const high = this.leaveUp ? 0 : smooth(.57, .8, this.f), low = smooth(.25, .12, this.f), deep = smooth(.6, .95, this.depth), k = Math.max(high, low, deep);
-    return k <= 0 ? { k: 0, which: '', cause: '' } : k === high ? { k, which: 'high', cause: 'TOO HIGH! OVER THE FALLS' } : k === deep ? { k, which: 'deep', cause: 'TOO DEEP! SWALLOWED BY THE BARREL' } : { k, which: 'low', cause: 'TOO LOW! LIP ON THE HEAD' };
+    return k <= 0 ? { k: 0, which: '', cause: '' } : k === high ? { k, which: 'high', cause: 'TOO HIGH! OVER THE FALLS' } : k === deep ? { k, which: 'deep', cause: this.warned ? 'SWALLOWED AS IT CLOSED OUT' : 'TOO DEEP! SWALLOWED BY THE BARREL' } : { k, which: 'low', cause: 'TOO LOW! LIP ON THE HEAD' };
   }
   from(y, z, T) { this.drop = { y: this.y - y, z: this.z - z, t: 0, T }; } // about to be placed at y,z: glide there instead
   ease(dt) { const q = this.drop; if (!q) return; const k = 1 - smooth(0, q.T, q.t += dt); this.y += q.y * k; this.z += q.z * k; if (q.hop) this.y += q.hop * Math.sin(Math.PI * Math.min(1, q.t / q.T)); if (k <= 0) this.drop = null; }
@@ -248,10 +248,10 @@ export class Surfer {
   }
   skate() { this.set(S.FLOATER); this.omega = 0; this.whip = 0; this.load = 0; this.loading = false; this.turnDir = 0; this.turnAcc = 0; this.pump = 0; }
   floater(dt, inp, c) { // skating along the top of the breaking lip
-    if (this.over && !(this.warned && inp.y > .35)) { const g = this.over; let i = R_TIP; for (let r = R_TIP; r < R_CREST + 8; r++) if (c.Y[r] > c.Y[i]) i = r; this.topY = damp(this.topY, c.Y[i], 10, dt); this.topZ = damp(this.topZ, c.Z[i], 6, dt); this.y = this.topY + .1 + .07 * c.H; this.z = this.topZ + .25; this.ease(dt); this.slope = damp(this.slope, .1, 9, dt); this.heading = damp(this.heading, inp.y * .12 - .05, 8, dt); this.speed = damp(this.speed, Math.max(this.run * 1.12, 6.2), 1.5, dt); this.x += this.speed * dt; this.crouch = .6 + .3 * Math.sin(this.t * 13); this.lean = .12 * Math.sin(this.t * 7); this.emit('spray', { k: .6 });
+    if (this.warned && inp.y > .35) return this.exit(true); // off the back from exactly where they stand
+    if (this.over) { const g = this.over; let i = R_TIP; for (let r = R_TIP; r < R_CREST + 8; r++) if (c.Y[r] > c.Y[i]) i = r; this.topY = damp(this.topY, c.Y[i], 10, dt); this.topZ = damp(this.topZ, c.Z[i], 6, dt); this.y = this.topY + .1 + .07 * c.H; this.z = this.topZ + .25; this.ease(dt); this.slope = damp(this.slope, .1, 9, dt); this.heading = damp(this.heading, inp.y * .12 - .05, 8, dt); this.speed = damp(this.speed, Math.max(this.run * 1.12, 6.2), 1.5, dt); this.x += this.speed * dt; this.crouch = .6 + .3 * Math.sin(this.t * 13); this.lean = .12 * Math.sin(this.t * 7); this.emit('spray', { k: .6 });
       const past = this.x > g.x1 - 1.5 && c.age < .5, bail = inp.y < -.4 && this.t > .25; if (past || bail || this.t > 4) { if (past) { this.goal.run.foam++; this.score('over', .8 + this.t * .3); this.made(g); } this.over = null; this.f = .8; this.heading = -.7; this.wave.pointOn(c, .8 * c.L, this.p); this.from(this.p.y, this.p.z, DROP); this.set(S.LAND); this.emit('land', { q: 1 }); } return; }
     this.floatRow = damp(this.floatRow, R_CREST - 3, 3, dt); const i = Math.floor(this.floatRow), k = this.floatRow - i; this.y = lerp(c.Y[i], c.Y[i + 1], k) + .05; this.z = lerp(c.Z[i], c.Z[i + 1], k); this.ease(dt); this.slope = damp(this.slope, .1, 9, dt); this.heading = damp(this.heading, -.1, 8, dt); this.speed = Math.max(2, this.speed - 1.2 * dt); this.x += this.speed * dt * Math.cos(this.heading); this.crouch = .5; this.lean = 0; this.emit('spray', { k: .3 });
-    if (this.warned && inp.y > .35) return this.exit(true);
     const soft = c.hollow < .45; if (c.age < .12 || this.t > .85 || inp.y < -.4 && this.t > .2 || soft && c.age > 1.1) { if (c.age > .95 && !soft) return this.wipe('OVER THE FALLS'); this.score('floater', 1 + this.t); this.f = .8; this.heading = -.7; this.wave.pointOn(c, .8 * c.L, this.p); this.from(this.p.y, this.p.z, DROP); this.set(S.LAND); this.emit('land', { q: 1 }); }
     else if (c.age > 1.15) this.wipe('OVER THE FALLS');
   }
@@ -302,6 +302,7 @@ export class Surfer {
   exit(clean, how = '') { if (this.covered) { this.duck = .8; this.emit('duck'); } /* out of a shutting tube: punch through the back */ this.barrelOut(clean); this.hopOff(); this.drop = null; if (clean) this.score('kickout'); const s = this.combo.bank(); this.ended(clean); this.emit('exit', { clean, how, pts: s }); const z = Math.min(this.z, -.3); this.gy = this.y; this.from(this.y, z, how === 'pop' ? .8 : clamp(.4 + (this.z - z) * .12, .45, 1.1)); if (how) this.drop.hop = how === 'pop' ? 1.15 : .12; this.wz = this.wave.z + z; this.momentum = .3; this.heading = Math.PI / 2; this.tubeTime = 0; this.covered = false; this.lean = 0; this.passed = true; this.set(S.FLOAT); }
   ended(clean) { const pts = Math.round(this.combo.total - this.goal.t0); this.goal.run.pts = pts; this.goal.update(); this.emit('ride', { pts, clean, stars: this.goal.stars }); this.load = 0; this.loading = false; this.flow.reset(); }
   wipe(cause) {
+    if (this.state === S.WIPE) return; // one fall at a time
     this.cause = cause; const kind = how(cause), hit = { thrown: .52, slap: .42, rolled: .4, slip: .16 }[kind]; this.slam = clamp(hit + .22 * (this.wave.sample(this.x).H - 3) / 4 + (this.mode === 'water' ? 0 : .28 * this.speed / 12), .1, 1); this.loft = kind === 'rolled' ? 0 : .34 * this.slam; /* how hard, and how much longer they are in the air */ this.drop = null; this.nose = this.noseT = 0; this.stats.wipeouts++; const s = this.combo.bank(.5); if (this.mode !== 'water') this.ended(false); this.emit('wipe', { cause, pts: s, slam: this.slam }); this.wz = this.wave.z + this.z; this.tubeTime = 0; this.covered = false; this.grab = null;
     const v = this.mode === 'water' ? 1 : this.speed; this.vy = 2.5; this.vx = Math.cos(this.heading) * v * .5; this.wet = false; this.left0 = [wrap(this.spin || 0), wrap(this.flip || 0)]; /* what is left of the spin, for the body to unwind */ this.spin = this.flip = 0; this.board = { x: this.x, y: this.y, z: this.z, vx: this.vx * 1.3 + 1, vy: 5 + 4 * this.slam, vz: 1.5, r: 0, vr: 7 + Math.random() * 5 }; this.set(S.WIPE);
   }
