@@ -9,7 +9,7 @@ export class Soup {
   // true while it has you. Ends in a burst for the clean face, out over the back when there is no face left, or a wipeout
   step(dt, inp, c) {
     const s = this.s, k = s.cfg.ride.foam, segs = s.wave.segs.length; if (!k) { if (this.on || this.surge) this.off(); return false; }
-    this.beat += dt; if (this.surge > 0) { this.surge = c.age < .6 ? 0 : Math.max(0, this.surge - dt); return false; }
+    this.beat += dt; if (this.surge > 0) { this.surge = c.age < .6 ? 0 : Math.max(0, this.surge - dt); if (!this.surge) this.wet = dt; /* still in it: it gets hold of you again, it does not just finish you off */ return false; }
     const deep = c.hollow <= .45 && c.age > (segs ? 1.25 : .9);
     if (!this.on) { this.wet = deep ? this.wet + dt : 0; if (this.wet < .12) return false; this.on = true; this.t = 0; this.grip = START; s.load = s.whip = 0; s.loading = false; s.emit('soup'); }
     else if (c.age < (segs ? 1.05 : .75)) { this.free(); return false; } // the curl came back to you by itself

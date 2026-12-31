@@ -1,10 +1,10 @@
 // Where the view sits. It floats on the beach side of the surfer. yaw > 0 looks back into the curl, yaw < 0 looks along the wave ahead.
 // Upright is a narrow window, so there the view swings: behind the surfer on open wall, round to the curl beside it, in a barrel or on a cutback.
-import { damp, lerp, clamp, smooth } from '../config.js'; import { S } from '../surfer/surfer.js'; import { pads } from '../ui/input.js';
+import { damp, lerp, clamp, smooth } from '../config.js'; import { S } from '../surfer/surfer.js'; import { pads } from '../ui/input.js'; import { ROWS, R_TOP, R_TIP } from '../wave/profile.js';
 const VIEW_H = 270; // the pixel height that fov is measured over
 export class Camera {
   constructor() { this.reset(); }
-  reset() { this.q = null; this.swing = 0; this.kick = this.punch = 0; this.hold = 0; this.hid = this.day = this.out = 0; this.daylight = false; }
+  reset() { this.q = null; this.swing = 0; this.kick = this.punch = 0; this.hold = 0; this.hid = this.day = this.out = this.round = 0; this.daylight = false; }
   hit(q) { this.kick = Math.min(1, q); } // a power turn landed: push in for a moment
   shift(m) { const c = this.q; if (!c) return; c.z += m.dz; if (m.flip) { c.x = 2 * m.x - c.x; c.yaw *= -1; } this.swing = 0; } // a new wave is a new frame of reference
   // 1 = look down the line, 0 = look at the curl
@@ -40,12 +40,20 @@ export class Camera {
       for (const k in t) t[k] = lerp(t[k], u[k], tall); }
     if (!wet && m !== 'tumble') { t.yaw += (kc.yaw || 0) * (1 - tube) * (1 - sw); t.y += kc.y || 0; t.x -= (kc.x || 0) * tall * (1 - sw); // a longboard needs room behind it upright
       t.fov += react * (1 - tube) * (.05 * smooth(8, 16, s.speed) + .04 * (s.flow?.v || 0)); } // speed and flow open the view out
+    if (s.riding) this.within(t, s, w, dt); else this.round = 0;
     const plunge = tall && s.state !== S.CATCH && this.since < 1.4 ? .8 : 1; // fall with the surfer, not ahead of them
-    const c = this.q; if (!c || Math.abs(c.x - t.x) > 40) this.q = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 : 4 * plunge, dt);
+    const c = this.q; if (!c || Math.abs(c.x - t.x) > 40) this.q = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 + 1.2 * Math.min(1, this.round) : 4 * plunge, dt);
     this.kick = damp(this.kick, 0, 4, dt); this.punch = damp(this.punch, this.kick, 16, dt);
     const q = this.q, d = q.d * (1 - .2 * react * this.punch), o = { x: q.x + Math.sin(q.yaw) * d, y: Math.max(.7, q.y + q.h), z: q.z + Math.cos(q.yaw) * d, yaw: q.yaw, pitch: q.pitch, fov: q.fov };
     return this.frame(o, s, view, dt, wet || m === 'tumble' && s.z < -1 ? 0 : 1, tube);
   }
+  // Does the falling lip hang between the view and the surfer? Walks the line of sight and looks for the curtain in each slice of wave it passes through
+  hidden(o, s, w, room = 0) {
+    const c = this.slice ||= { Z: new Float64Array(ROWS), Y: new Float64Array(ROWS), S: new Float64Array(ROWS) }, far = w.prof.closeAge + .5; for (let k = 1; k < 10; k++) { const u = k / 10, x = o.x + (s.x - o.x) * u, a = w.ageAt(x); if (a < .3 - room || a > far || w.hollowAt(x) < .45) continue;
+      const y = o.y + (s.y + .8 - o.y) * u, z = o.z + (s.z - o.z) * u; w.sample(x, c); if (c.Y[R_TIP] > y + room) continue; for (let r = R_TIP; r > R_TOP; r--) if (c.Y[r - 1] >= y) { if (z > c.Z[r] * (1 - .25 * room)) return true; break; } }
+    return false; }
+  // Then come round inside with them, looking back up the tube, by no more than it takes
+  within(t, s, w, dt) { const at = i => { const yaw = t.yaw + .1 * i, d = t.d * (1 - .035 * i); return { yaw, d, x: t.x + Math.sin(yaw) * d, y: Math.max(.7, t.y + t.h), z: t.z + Math.cos(yaw) * d }; }; let i = 0; if (s.covered) while (i < 7 && this.hidden(at(i), s, w, .6)) i++; const n = this.round || 0; this.round = n + clamp(i - n, -1.2 * dt, 5 * dt); if (this.round > .01) { const o = at(this.round); t.yaw = o.yaw; t.d = o.d; } } // eases in, and lingers rather than swinging to and fro
   // Slides the view sideways or up until the surfer is well inside the picture. Nothing happens while they already are.
   frame(o, s, view, dt, on, tube) {
     this.hold = damp(this.hold, on, 6, dt); if (this.hold < .001) return o; const ty = Math.tan(o.fov / 2) * view.h / VIEW_H, tx = ty * view.w / view.h, at = this.place(o, s, tx, ty), n = view.tall;
