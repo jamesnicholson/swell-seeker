@@ -33,7 +33,7 @@ class App {
   }
   effects(dt) {
     const s = this.game.surfer, w = this.game.wave, fx = this.fx, [tx, ty, tz] = this.actor.tail || [s.x, s.y, s.z], R = Math.random;
-    for (const e of s.events) { this.hud.event(e);
+    for (const e of s.events) { this.hud.event(e, s);
       if (e.type === 'spray') this.sprayK = Math.max(this.sprayK || 0, e.k || 1);
       if (e.type === 'stroke') { fx.burst(tx, ty, tz, 8, 2); this.audio.splash(.12); } if (e.type === 'pop' && e.q === 'perfect') { fx.burst(s.x, s.y, s.z, 24, 3); this.audio.splash(.35); }
       if (e.type === 'star') { this.star(e.n); this.flash = .2; this.audio.chime(e.n); } if (e.type === 'made') this.audio.chime(0); if (e.type === 'barrelOut' && e.far) { this.audio.chime(3); this.flash = Math.max(this.flash, .25); this.buzz(20, 40, 40); }
@@ -58,7 +58,7 @@ class App {
       if (e.type === 'wipe') { const big = ['thrown', 'rolled'].includes(how(e.cause)) ? 1 : .3; fx.burst(s.x, s.y + .2, s.z, 60 * big, 5.5, { set: undefined }); for (let i = 0; i < 18 * big; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = .5 + 1.1 * big; this.audio.splash(.25 + .65 * big); }
       if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2);  if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
       if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); this.buzz(20); } }
-    if (this.eye.daylight) { if (this.hud.msg?.t.startsWith('SPIT COMING')) this.hud.msg = null; fx.spit(w, s.x - 4); this.flash = .22; this.shake = .5; this.audio.splash(.7); this.buzz(18); } // out of the barrel: right as it happens, not when it is scored
+    if (this.eye.daylight) { fx.spit(w, s.x - 4); this.flash = .22; this.shake = .5; this.audio.splash(.7); this.buzz(18); } // out of the barrel: right as it happens, not when it is scored
     if (s.covered && s.edge.k > .22) { const k = s.edge.k; this.shake = Math.max(this.shake, .1 + .3 * k); if ((this.edgy = (this.edgy || 0) - dt) <= 0) { this.edgy = .3 - .16 * k; this.buzz(12 + 16 * k); this.cue(.1 + .12 * k, 150, 90); } } else this.edgy = 0; // out of the sweet spot: it rumbles, faster the worse it gets
     if (s.soup.on) { const g = 1 - s.soup.grip; this.shake = Math.max(this.shake, .15 + .35 * g); this.sprayK = Math.max(this.sprayK || 0, .3 + .5 * g); } // it shakes you
     s.events.length = 0; this.haptics.update(dt, s);

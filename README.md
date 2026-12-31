@@ -17,10 +17,10 @@ Play: https://jamesnicholson.github.io/swell-seeker/
 | Paddle harder in the water, pop up on the wave, pump while riding | PADDLE / POP UP / PUMP | Space or J |
 | Power turn: hold to load, let go at the lip (or at the bottom for speed) | hold PUMP, or hold a second finger anywhere | hold Space or J |
 | Stall for the barrel, hand in the wall inside it, grab in the air, let a wave go or duck-dive in the water | STALL / HAND / GRAB / PASS / DUCK | Shift or K |
-| Pause, restart, slow-mo, debug, dev panel, mute | top right; on a phone, pausing opens a menu with sound, music, vibration, heats, full screen and turn, either way up | P, R, T, B, Tab, M |
+| Pause, restart, slow-mo, debug, dev panel, mute | top right; on a phone, pausing opens a menu with sound, music, tips, vibration, heats, full screen and turn, either way up | P, R, T, B, Tab, M |
 
-Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
-closes on the surfer. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
+Catching: paddle to the buoy, keep paddling as the wave arrives (stick, button or both), then press as the bubble
+fills to the brim. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
 
 On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pump, or grab in the air. The buttons do the same jobs. Upright and sideways are both framed for play: turn the phone, or tap TURN if rotation is locked.
 
@@ -29,11 +29,11 @@ The first bottom turn: after the pop-up the surfer rides the drop to the bottom,
 Leaving the page mid-ride (a call, a message) pauses the game.
 
 The weather changes by itself as you surf. The dev panel (Tab, or DEV PANEL in the pause menu) can hold any one: Weather, next to Time of day.
-Weight: the stick is read from the board's point of view. In the drop, pull up to sit back and keep the nose clear; straight down buries it. While riding, a harder push leans harder, a softer one draws a longer turn that keeps its speed. The little board on screen shows your weight (dot) and where the wave wants it (ring). Android phones feel it too; where the browser cannot vibrate there is a soft knock instead.
+Weight: the stick is read from the board's point of view. In the drop, pull up to sit back and keep the nose clear; straight down buries it. While riding, a harder push leans harder, a softer one draws a longer turn that keeps its speed. When the nose is going under the surfer says so. Android phones feel it too; where the browser cannot vibrate there is a soft knock instead.
 
 Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
-Caught in the foam: it drags you back and pulls you under, and steering will not save you. Tap fast, anywhere or on the button, to fill the bar and burst back out to the clean face; stop and it empties. Bigger waves pull harder, and so does every time after the first. Once the closeout is called there is no face left, so breaking free takes you out over the back.
-In the barrel: let go to drift deeper, point down the line to hold, pump to drive out. There is a sweet spot, mid-face and clear of the foam ball: the little picture of the tube shows it in gold, and sparks off the board turn coral when you leave it. Too high and you go over the falls, too low and the lip lands on you, too deep and it swallows you, unless you pump back out: BACK FROM THE DEEP, the best trick in there.
+Caught in the foam: it drags you back and pulls you under, and steering will not save you. Tap fast, anywhere or on the button, to fill the bubble and burst back out to the clean face; stop and it empties. Bigger waves pull harder, and so does every time after the first. Once the closeout is called there is no face left, so breaking free takes you out over the back.
+In the barrel: let go to drift deeper, point down the line to hold, pump to drive out. There is a sweet spot, mid-face and clear of the foam ball: sparks off the board are gold in it and turn coral when you leave it, and the surfer says which way you have strayed. Too high and you go over the falls, too low and the lip lands on you, too deep and it swallows you, unless you pump back out: BACK FROM THE DEEP, the best trick in there.
 Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
 Flow builds beside the curl and with linked moves, and drains on the shoulder. Full means more speed, spray and sound.
 Waves come in sets of three. The bars top left show this one and the two behind it; bigger waves score more.
@@ -55,6 +55,6 @@ In the air: left/right spins, up/down flips. Let go of the stick and the grab be
 - `src/surfer/` movement and state machine, trick names and combos, poses. No DOM or drawing
 - Upright has its own layout (`Hud.upright`): everything to read sits in the sky, the lower third is for thumbs. Add the page to the Home Screen on an iPhone, or pick FULL SCREEN on Android, to lose the browser bars
 - `src/render/camera.js` the view: where it sits in each phase, the upright swing between the curl and the wave ahead, and the safe zone that keeps the surfer in the picture. Sliders in `cfg.camera`: swing (0 = always look back at the curl) and react (speed, flow, power hits)
-- `src/render/` WebGL shaders, spray, surfer rasteriser. `src/ui/` touch, HUD, dev panel, sound (`audio.js` the sea and the moves, `music.js` the band: a tune for each wave, written as it plays and mixed to the ride)
+- `src/render/` WebGL shaders, spray, surfer rasteriser. `src/ui/` touch, dev panel, `voice.js` what the surfer says and when (one bubble at a time, tips taught twice, everything up long enough to read), `hud.js` how it looks, sound (`audio.js` the sea and the moves, `music.js` the band: a tune for each wave, written as it plays and mixed to the ride)
 
 The renderer and the physics read the same wave object, so the collision surface is what you see.
