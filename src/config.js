@@ -41,6 +41,7 @@ export const SCHEMA = {
     swing: [1, 0, 1.5, 0.1, 'Upright: swing to look ahead (0 = off)'],
     react: [1, 0, 2, 0.1, 'React to speed, flow and power hits'],
   },
+  sound: { music: [1, 0, 2, 0.1, 'Music (0 = off)'], sea: [0.8, 0, 2, 0.1, 'Waves and weather'], moves: [0.8, 0, 2, 0.1, 'Splashes and moves'] },
   touch: { haptics: [1, 0, 2, 0.1, 'Vibration (0 = off)'] },
   day: { length: [6, 1, 30, 1, 'Length of a day (min)'] },
 };
