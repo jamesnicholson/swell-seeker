@@ -36,7 +36,7 @@ class App {
     for (const e of s.events) { this.hud.event(e);
       if (e.type === 'spray') this.sprayK = Math.max(this.sprayK || 0, e.k || 1);
       if (e.type === 'stroke') { fx.burst(tx, ty, tz, 8, 2); this.audio.splash(.12); } if (e.type === 'pop' && e.q === 'perfect') { fx.burst(s.x, s.y, s.z, 24, 3); this.audio.splash(.35); }
-      if (e.type === 'star') { this.star(e.n); this.flash = .2; this.audio.chime(e.n); } if (e.type === 'made') this.audio.chime(0);
+      if (e.type === 'star') { this.star(e.n); this.flash = .2; this.audio.chime(e.n); } if (e.type === 'made') this.audio.chime(0); if (e.type === 'barrelOut' && e.far) { this.audio.chime(3); this.flash = Math.max(this.flash, .25); this.buzz(20, 40, 40); }
       if (e.type === 'heatOver') this.heatOver(); if (e.type === 'flow') { this.flash = .16; this.audio.chime(3); this.buzz(15); } if (e.type === 'spitWarn') this.audio.splash(.3);
       if (e.type === 'spit') { fx.spit(w, s.x - 5); fx.spit(w, s.x - 2); this.flash = e.out ? .3 : .6; this.shake = e.out ? .5 : 1.2; this.audio.splash(.9); }
       if (e.type === 'drive') fx.burst(tx, ty, tz, 16 * e.q, 2.4);
@@ -59,6 +59,7 @@ class App {
       if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2);  if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
       if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); this.buzz(20); } }
     if (this.eye.daylight) { if (this.hud.msg?.t.startsWith('SPIT COMING')) this.hud.msg = null; fx.spit(w, s.x - 4); this.flash = .22; this.shake = .5; this.audio.splash(.7); this.buzz(18); } // out of the barrel: right as it happens, not when it is scored
+    if (s.covered && s.edge.k > .22) { const k = s.edge.k; this.shake = Math.max(this.shake, .1 + .3 * k); if ((this.edgy = (this.edgy || 0) - dt) <= 0) { this.edgy = .3 - .16 * k; this.buzz(12 + 16 * k); this.cue(.1 + .12 * k, 150, 90); } } else this.edgy = 0; // out of the sweet spot: it rumbles, faster the worse it gets
     if (s.soup.on) { const g = 1 - s.soup.grip; this.shake = Math.max(this.shake, .15 + .35 * g); this.sprayK = Math.max(this.sprayK || 0, .3 + .5 * g); } // it shakes you
     s.events.length = 0; this.haptics.update(dt, s);
     { const w = s.weight; if (w.press > .12 && (s.riding || s.mode === 'catch')) { this.sprayK = Math.max(this.sprayK || 0, .4 + .6 * Math.min(1, w.press)); const f = this.actor.f || [1, 0, 0]; for (let n = fx.rate('nose', 260 * Math.min(1, w.press), dt); n--;) fx.add({ x: s.x + f[0] * 1.0 + (R() - .5) * .3, y: s.y + f[1] * 1.0 + .06, z: s.z + f[2] * 1.0 + .06, vx: f[0] * s.speed * .4 + (R() - .5) * 2.4, vy: 1.4 + R() * 2.6, vz: .4 + R() * 1.8, size: .03 + R() * R() * .2, life: .25 + R() * .4, g: 8.5, drag: .8, bias: 2 }); } } // the nose ploughing

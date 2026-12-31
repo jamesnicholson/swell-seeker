@@ -41,7 +41,7 @@ export class Particles {
   // Light off the board. gold = it is on, coral = it is not and it sputters, green = winding up. from, to: where the tail was and is, so the ribbon has no gaps
   glow(m, from, to, dt, f = [1, 0, 0]) {
     const R = Math.random, bad = m.k === 'bad', load = m.k === 'load', j = v => (R() - .5) * v; if (bad) { this.sput = (this.sput || 0) - dt; if (this.sput < -.07) this.sput = .05 + R() * .06; if (this.sput < 0) return; }
-    for (let n = this.rate('glow', bad ? 300 : load ? 50 + 130 * m.v : m.near ? 520 : 420, dt); n--;) { const t = R(), a = R() < .7 ? 0 : R() * .9, x = from[0] + (to[0] - from[0]) * t + f[0] * a, y = from[1] + (to[1] - from[1]) * t + f[1] * a, z = from[2] + (to[2] - from[2]) * t + f[2] * a;
+    for (let n = this.rate('glow', bad ? 300 : load ? 50 + 130 * m.v : m.k === 'sweet' ? 150 : m.near ? 520 : 420, dt); n--;) { const t = R(), a = R() < .7 ? 0 : R() * .9, x = from[0] + (to[0] - from[0]) * t + f[0] * a, y = from[1] + (to[1] - from[1]) * t + f[1] * a, z = from[2] + (to[2] - from[2]) * t + f[2] * a;
       this.add({ x: x + j(.08), y: y + j(.08), z: z + j(.08), vx: -f[0] * (load ? 2.4 : .5) + j(bad ? 4 : .7), vy: -f[1] * .5 + (bad ? j(3.4) : load ? .6 + R() * 1.6 : j(.6)), vz: j(bad ? 3 : .7), size: (bad ? .05 : .07) + R() * R() * (bad ? .16 : .22), life: bad ? .2 + R() * .3 : load ? .25 + R() * .3 : .45 + R() * .5, g: bad ? 7 : load ? 4 : 1.2, drag: 1.2, kind: bad ? 4 : load ? 5 : 3, bias: 2, grow: -.5 }); }
   }
   clear() { this.p.length = this.jets.length = 0; }

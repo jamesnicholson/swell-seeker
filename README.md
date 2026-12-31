@@ -33,7 +33,7 @@ Weight: the stick is read from the board's point of view. In the drop, pull up t
 
 Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
 Caught in the foam: it drags you back and pulls you under, and steering will not save you. Tap fast, anywhere or on the button, to fill the ring and burst back out to the clean face; stop and it empties. Bigger waves pull harder, and so does every time after the first. Once the closeout is called there is no face left, so breaking free takes you out over the back.
-In the barrel: let go to drift deeper, point down the line to hold, pump to drive out.
+In the barrel: let go to drift deeper, point down the line to hold, pump to drive out. There is a sweet spot, mid-face and clear of the foam ball: the little picture of the tube shows it in gold, and sparks off the board turn coral when you leave it. Too high and you go over the falls, too low and the lip lands on you, too deep and it swallows you, unless you pump back out: BACK FROM THE DEEP, the best trick in there.
 Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
 Flow builds beside the curl and with linked moves, and drains on the shoulder. Full means more speed, spray and sound.
 Waves come in sets of three. The bars top left show this one and the two behind it; bigger waves score more.
