@@ -71,6 +71,9 @@ export class Wave {
   surfaceY(c, z) { let y = -9; for (let i = 0; i < ROWS - 1; i++) { const a = c.Z[i], b = c.Z[i + 1];
     if ((a - z) * (b - z) <= 0 && a !== b) y = Math.max(y, lerp(c.Y[i], c.Y[i + 1], (z - a) / (b - a))); } return y < -8 ? 0 : y; }
 
+  nearY(c, z, y) { // where the wave folds over itself there are several surfaces above one spot: the one closest to height y
+    let best = y, off = 99; for (let i = 0; i < ROWS - 1; i++) { const a = c.Z[i], b = c.Z[i + 1]; if ((a - z) * (b - z) <= 0 && a !== b) { const h = lerp(c.Y[i], c.Y[i + 1], (z - a) / (b - a)); if (Math.abs(h - y) < off) { off = Math.abs(h - y); best = h; } } } return best; }
+
   floorY(c, z, y) { // the water someone at height y would land on: the highest surface not above their head, else the lowest there is
     let best = -9, low = 99; for (let i = 0; i < ROWS - 1; i++) { const a = c.Z[i], b = c.Z[i + 1]; if ((a - z) * (b - z) <= 0 && a !== b) { const h = lerp(c.Y[i], c.Y[i + 1], (z - a) / (b - a)); low = Math.min(low, h); if (h <= y + .5) best = Math.max(best, h); } }
     return best > -8 ? best : low < 98 ? low : 0; }

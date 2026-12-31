@@ -6,6 +6,7 @@ export class Weight {
   constructor() { this.reset(); }
   reset() { this.fore = 0; /* -1 over the tail, 1 over the front foot */ this.ideal = 0; /* where the wave wants it */ this.set = .75; /* how well the two agree, 0..1 */ this.press = 0; /* nose being driven under */ this.dig = 0; /* 1 = it goes */ this.slip = 0; /* fins letting go */ this.push = 1; /* how hard the thumb leans */ this.held = null; this.rail = 0; this.digging = false; this.on = false; this.sweet = false; }
   get under() { return this.dig >= 1 && this.warnT > .55 && this.press > .5; } // the nose has gone, and there was time to do something about it
+  rest(dt) { this.digging = this.on = this.sweet = false; this.dig = this.warnT = 0; for (const k of ['fore', 'ideal', 'press', 'slip']) this[k] = damp(this[k], 0, 9, dt); } // not standing on the wave: nothing to lean on
   hold(x, y) { this.held = Math.hypot(x, y) > .15 ? [x, y] : null; } // the thumb that was paddling is not asking for anything until it moves
   step(dt, s, inp, drop = false) {
     const R = s.cfg.ride, k = R.weight; if (!k) { this.reset(); return; }

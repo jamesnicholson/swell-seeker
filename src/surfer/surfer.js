@@ -35,7 +35,7 @@ export class Surfer {
 
   update(dt, inp) { // inp: x (+ = down the line), y (+ = up), a/b held, aP/bP pressed this step
     this.t += dt; this.stick = [inp.x, inp.y]; if (this.slide && (this.slide.t += dt) > this.slide.T) this.slide = null; const c = this.wave.sample(this.x, this.col); this.age = c.age;
-    const m = this.mode; this[m](dt, inp, c);
+    const m = this.mode; this[m](dt, inp, c); if (!this.riding && this.mode !== 'catch') { this.weight.rest(dt); if (this.nose) this.nose = damp(this.nose, 0, 9, dt); }
     if (m !== 'water' && ['ride', 'air', 'floater', 'catch'].includes(this.mode)) { this.rideTime += dt; this.wz = this.wave.z + this.z; }
     this.flow.update(dt); this.goal.update(); if (m === 'ride' || m === 'floater') { const b = this.combo.update(dt); if (b) this.emit('bank', { pts: b }); }
     const inTube = m === 'ride' && this.covered; this.tube = damp(this.tube, inTube ? 1 : 0, inTube ? 4 : 5, dt); this.duck = Math.max(0, this.duck - dt);
@@ -71,7 +71,7 @@ export class Surfer {
   takeoff(c) {
     let i = 12; while (i < 36 && c.Z[i] > this.z) i++; this.f = clamp(c.S[i] / c.L, .2, .85);
     const p = this.wave.pointOn(c, this.f * c.L, this.p); this.lag = this.z - p.z; // eased out, so the wave picks you up rather than snapping you onto it
-    this.weight.reset(); this.speed = 2 + this.momentum * 3; this.balance = 1; this.rideTime = 0; this.tubeTime = 0; this.combo.reset(); this.goal.reset(); this.flow.reset(); this.load = this.whip = 0; this.loading = false; this.nose = this.noseT = 0; this.seg = null; this.stats.waves++; this.turnDir = 0; this.turnAcc = 0; this.low = 0; this.warned = false; this.drop = null; this.outT = 0; this.lean = 0; this.skid = null; this.fade = 0; this.puff = 1; this.faded = false; this.leaving = null; this.slide = null;
+    this.weight.reset(); this.speed = 2 + this.momentum * 3; this.balance = 1; this.rideTime = 0; this.tubeTime = 0; this.combo.reset(); this.goal.reset(); this.flow.reset(); this.load = this.whip = 0; this.loading = false; this.nose = this.noseT = 0; this.seg = null; this.stats.waves++; this.turnDir = 0; this.turnAcc = 0; this.low = 0; this.warned = false; this.drop = null; this.outT = 0; this.lean = 0; this.skid = null; this.fade = 0; this.puff = 1; this.faded = false; this.driveT = this.pump = 0; this.leaving = null; this.slide = null;
     this.popT = clamp(-.6 - c.age, .7, 1.5); this.popped = null; this.set(S.CATCH); this.emit('catch');  // popT: the moment to jump up, as the wave stands under you
   }
   // Prone on the wave: seconds from the perfect moment to stand (negative = still to come), and how wide "perfect" is
@@ -92,7 +92,7 @@ export class Surfer {
     { const h = this.heading; this.heading = damp(h, this.f < .3 ? 0 : -.66 - (W.on ? .3 * k * Math.max(0, -inp.y) : 0), 5, dt); this.omega = (this.heading - h) / dt; } this.x += Math.cos(this.heading) * this.speed * dt; this.f = clamp(this.f + Math.sin(this.heading) * this.speed * dt / c.L * .75, .16, .9); this.place(c, dt);
   }
   pop(inp) { this.weight.hold(inp.x, inp.y); const d = this.popOff; this.popped = Math.abs(d) <= this.perfect ? 'perfect' : d >= POP_AUTO ? 'slow' : Math.abs(d) <= this.perfect + .16 ? 'good' : d < 0 ? 'early' : 'late'; this.set(S.POPUP); this.emit('pop', { q: this.popped }); }
-  place(c, dt) { const p = this.wave.pointOn(c, this.f * c.L, this.p); this.z = p.z; this.y = p.y; if (this.lag) { this.lag = this.mode === 'catch' && Math.abs(this.lag) > .01 ? damp(this.lag, 0, 4, dt) : 0; if (this.lag) { this.z += this.lag; this.y = this.wave.surfaceY(c, this.z); } } this.slope = clamp(Math.atan2(p.ty, -p.tz), 0, 1.45); }
+  place(c, dt) { const p = this.wave.pointOn(c, this.f * c.L, this.p); this.z = p.z; this.y = p.y; if (this.lag) { this.lag = this.mode === 'catch' && Math.abs(this.lag) > .01 ? damp(this.lag, 0, 4, dt) : 0; if (this.lag) { this.z += this.lag; this.y = this.wave.nearY(c, this.z, p.y); /* under a lip that is already throwing they are on the face, not on top of it */ } } this.slope = clamp(Math.atan2(p.ty, -p.tz), 0, 1.45); }
 
   // ---- on the face --------------------------------------------------------------------------
   ride(dt, inp, c) {
@@ -239,7 +239,7 @@ export class Surfer {
 
   // ---- in the air ---------------------------------------------------------------------------
   launch(c, vy, over = false) { // over: off a lip that is closing, flying out over the back of the wave
-    this.barrelOut(); this.rampSeg = this.wave.segAt(this.x); this.drop = null;
+    this.barrelOut(); this.hopOff(); this.rampSeg = this.wave.segAt(this.x); this.drop = null;
     const K = this.cfg.surfer; this.vy = (vy * .82 + 1.6) * K.aerial * (this.feel.aerial || 1); this.vx = Math.cos(this.heading) * this.speed; if (this.wave.segs.length) this.vx = Math.max(this.vx, this.run * .95); /* the wave carries you along with it */ this.y = this.y + .05; this.air0 = { z: this.z, h: this.heading, y: this.y, sp: this.speed, over };
     this.held = this.stick; this.spin = 0; this.flip = 0; this.spinV = 0; this.flipV = 0; this.grab = null; this.grabbed = null; this.grabT = 0; this.apex = this.y; this.stats.airs++; this.turnDir = 0; this.turnAcc = 0; this.set(S.AIR); this.load = 0; this.loading = false; this.emit('launch');
   }

@@ -17,7 +17,7 @@ Play: https://jamesnicholson.github.io/swell-seeker/
 | Paddle harder in the water, pop up on the wave, pump while riding | PADDLE / POP UP / PUMP | Space or J |
 | Power turn: hold to load, let go at the lip (or at the bottom for speed) | hold PUMP, or hold a second finger anywhere | hold Space or J |
 | Stall for the barrel, hand in the wall inside it, grab in the air, let a wave go or duck-dive in the water | STALL / HAND / GRAB / PASS / DUCK | Shift or K |
-| Pause, restart, slow-mo, debug, dev panel, mute | top right; upright, the pause icon opens a menu with all of these, heats, full screen and turn | P, R, T, B, Tab, M |
+| Pause, restart, slow-mo, debug, dev panel, mute | top right; on a phone, pausing opens a menu with sound, vibration, heats, full screen and turn, either way up | P, R, T, B, Tab, M |
 
 Catching: paddle to the TAKE-OFF marker, keep paddling as the wave arrives (stick, button or both), then press as the ring
 closes on the surfer. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
@@ -26,6 +26,8 @@ On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pum
 
 The stick points where the board should go. Let go and the surfer trims on their own.
 The first bottom turn: after the pop-up the surfer rides the drop to the bottom, then leans into one long arc back up. Steer to start it sooner.
+Leaving the page mid-ride (a call, a message) pauses the game.
+
 The weather changes by itself as you surf. The dev panel (Tab, or DEV PANEL in the pause menu) can hold any one: Weather, next to Time of day.
 Weight: the stick is read from the board's point of view. In the drop, pull up to sit back and keep the nose clear; straight down buries it. While riding, a harder push leans harder, a softer one draws a longer turn that keeps its speed. The little board on screen shows your weight (dot) and where the wave wants it (ring). Android phones feel it too; where the browser cannot vibrate there is a soft knock instead.
 
