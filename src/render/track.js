@@ -1,7 +1,8 @@
 // The line a board cuts in the water. Points are stored in the water itself, not in the wave's frame, so the track is
 // drawn up the face and over the crest exactly as the painted water is.
 const MAX = 110, LIFE = 2.3;
-export const TV = 8; // floats per vertex: position 3, across -1..1, age 0..1, bite 0..1, length along, side
+export const TV = 8; // floats per vertex: position 3, across -1..1, age 0..1, bite 0..1, length along, how far the water there has broken 0..1
+const broken = (w, x) => { const c = 1 + (w.prof.closeAge - 1) * w.hollowAt(x), k = (w.ageAt(x) - c + .9) / .7; return k < 0 ? 0 : k > 1 ? 1 : k; };
 export class Track {
   constructor() { this.p = []; this.data = new Float32Array((MAX + 8) * 2 * TV); this.runs = []; this.len = 0; this.cut = true; }
   clear() { this.p.length = 0; this.runs.length = 0; this.cut = true; }
@@ -15,8 +16,8 @@ export class Track {
     } else this.cut = true;
     const P = this.p.concat(head), D = this.data, m = {}; let n = 0, run = null; this.runs = [];
     for (let i = 0; i < P.length; i++) { const q = P[i], a = P[i - 1] && !q.cut ? P[i - 1] : q, b = P[i + 1] && !P[i + 1].cut ? P[i + 1] : q, dx = b.x - a.x, ds = b.s - a.s, l = Math.hypot(dx, ds);
-      const hw = q.wd ?? .22 + .1 * q.k + q.t * (.16 + .12 * q.k), nx = l ? -ds / l : 0, ns = l ? dx / l : 1; let ok = true; const o = n;
-      for (const e of [-1, 1]) { if (!w.locate(q.x + nx * hw * e, q.s + ns * hw * e + w.z, m)) { ok = false; break; } D.set([m.x, m.y, m.z, e, q.t / LIFE, q.k, q.len, q.side], n++ * TV); }
+      const hw = q.wd ?? .22 + .1 * q.k + q.t * (.16 + .12 * q.k), nx = l ? -ds / l : 0, ns = l ? dx / l : 1, br = broken(w, q.x); let ok = true; const o = n;
+      for (const e of [-1, 1]) { if (!w.locate(q.x + nx * hw * e, q.s + ns * hw * e + w.z, m)) { ok = false; break; } D.set([m.x, m.y, m.z, e, q.t / LIFE, q.k, q.len, br], n++ * TV); }
       if (!ok) { n = o; run = null; continue; } if (!run || q.cut) { run = [o, 0]; this.runs.push(run); } run[1] += 2; }
     this.count = n;
   }

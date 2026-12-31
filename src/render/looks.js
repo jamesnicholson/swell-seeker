@@ -11,7 +11,7 @@ export const PLACES = {
   storm:  place(ramp('04070e 0a1826 12303f 235061 5d8b93 a9c4c4 e3ecea', 12), { land: -1, cloud: [.74, .78, .84], foam: [.90, .95, .98] }),
   lagoon: place(ramp('0b5674 1080a0 22aebb 5fd8cf a6f0dc e6fff0', 12), { bed: -1 }),
   grey:   place(ramp('0f1e1d 1c3835 33584f 577f70 92ac98 d6e0cc', 12), { cloud: [.95, .96, .96], foam: [.96, .97, .92] }),
-  violet: place(ramp('14123e 2a2768 4a4796 7a74bc b4a2d4 f0d8e4', 12), {}),
+  violet: place(ramp('10183c 22346a 3f5a9a 7090c4 aebce2 ece6f0', 12), {}), // slate blue by day; the low sun turns it violet
   haze:   place(ramp('1b2a20 2f4732 4f6a45 7f8d57 b9b77c f4eccb', 12), { bed: -.5, foam: [1, .98, .92] }),
   jade:   place(ramp('031d1c 063a34 0a5c4a 179070 5cc890 b4f0b4 ecffdc', 12), { land: 1 }),
   reef:   place(ramp('02083a 041a68 063c9e 0872d0 1fb8e8 8cecf6 e2ffff', 12), { bed: 1, land: -1 }),
