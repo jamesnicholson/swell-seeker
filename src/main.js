@@ -49,12 +49,13 @@ class App {
       if (e.type === 'rail') { this.buzz(11); this.cue(.12, 210, 150); } // weight through the middle and onto the other rail
       if (e.type === 'sweet') { this.buzz(9, 40, 12); this.cue(.1, 420, 520); } // the board clicks into place
       if (e.type === 'nose') { this.buzz(34, 45, 34); this.cue(.5, 150, 70); }
-      if (e.type === 'pop') { this.buzz(e.q === 'perfect' ? 30 : 16); this.cue(.3, 170, 110); } if (e.type === 'drive') this.buzz(10 + 14 * e.q); if (e.type === 'launch') this.buzz(14); if (e.type === 'barrelIn') this.buzz(12, 60, 18);
+      if (e.type === 'pop') { this.buzz(e.q === 'perfect' ? 30 : 16); this.cue(.3, 170, 110); } if (e.type === 'drive') this.buzz(10 + 14 * e.q); if (e.type === 'launch') { this.buzz(8 + 16 * e.k); this.audio.splash(.12 + .4 * e.k * e.k); this.eye.hit(.9 * e.k * e.k); } if (e.type === 'barrelIn') this.buzz(12, 60, 18);
       if (e.type === 'pump') { this.buzz(9 + 6 * (e.good || 0)); } if (e.type === 'pump') fx.burst(tx, ty, tz, 5, 1.6);
-      if (e.type === 'land') { this.buzz(22 + 16 * (1 - (e.q ?? 1)), e.q < .5 ? 40 : 0, e.q < .5 ? 20 : 0); fx.burst(s.x, s.y, s.z, 26, 3.6); this.shake = .8; this.audio.splash(.4); }
+      if (e.type === 'land') { this.buzz(22 + 16 * (1 - (e.q ?? 1)), e.q < .5 ? 40 : 0, e.q < .5 ? 20 : 0); fx.burst(s.x, s.y, s.z, 34 * (e.k ?? 1), 2.4 + 1.6 * (e.k ?? 1)); this.shake = .3 + .7 * (e.k ?? 1); this.audio.splash(.15 + .35 * (e.k ?? 1)); }
       if (e.type === 'leaving' && e.how === 'pop' || e.type === 'exit' && e.how === 'pop') fx.burst(s.x, s.y, s.z, 26, 3, { dy: 1.6 }); if (e.type === 'exit' && e.how === 'drift') this.audio.splash(.15); if (e.type === 'fading') this.buzz(18);
       if (s.slide && Math.abs(s.slide.a) > 1 && e.type === 'land') { fx.burst(s.x, s.y, s.z, 40, 3.4); this.audio.splash(.5); }
-      if (e.type === 'launch') fx.burst(s.x, s.y, s.z, 22, 3.4, { dy: 2 });
+      if (e.type === 'launch') { const k = e.k; fx.burst(s.x, s.y, s.z, 22, 3.4, { dy: 2 }); // faster off the lip: a taller plume chasing the board up
+        for (let n = 150 * k * k; n-- > 0;) { const u = R(); fx.add({ x: tx + (R() - .5) * .4, y: ty + .1, z: tz + .1, vx: s.vx * (.35 + .5 * u) + (R() - .5) * 1.6, vy: s.vy * (.25 + .6 * u), vz: (R() - .3) * 2, size: .04 + R() * R() * .28, life: .5 + R() * .8, g: 8, drag: .7, bias: 2 }); } }
       if (e.type === 'wipe') { const big = ['thrown', 'rolled'].includes(how(e.cause)) ? 1 : .3; fx.burst(s.x, s.y + .2, s.z, 60 * big, 5.5, { set: undefined }); for (let i = 0; i < 18 * big; i++) fx.add({ x: s.x + (R() - .5), y: s.y, z: s.z + R(), vx: (R() - .5) * 5, vy: 2 + R() * 5, vz: R() * 3, size: .25 + R() * .6, life: .5 + R() * .6, grow: .6 }); this.shake = .5 + 1.1 * big; this.audio.splash(.25 + .65 * big); }
       if (e.type === 'surface') fx.burst(s.x, s.y, s.z, 24, 2);  if (e.type === 'duck') fx.burst(s.x, s.y, s.z, 20, 2);
       if (e.type === 'catch') { fx.burst(s.x, s.y, s.z, 18, 2); this.buzz(20); } }
