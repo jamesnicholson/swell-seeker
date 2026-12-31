@@ -1,4 +1,5 @@
 import { text } from './font.js'; import { S } from '../surfer/surfer.js'; import { WAVES, SECTIONS } from '../config.js'; import { ROWS, R_BASE, R_TOP, R_TIP } from '../wave/profile.js';
+import { mood } from '../surfer/mood.js';
 const INK = '#04102a', CREAM = '#fff6dc', GOLD = '#ffd27a', TEAL = '#74dfd6', CORAL = '#ff8058';
 export class Hud {
   constructor(canvas) { this.c = canvas.getContext('2d'); this.canvas = canvas; this.pops = []; this.shown = 0; this.msg = null; }
@@ -45,8 +46,7 @@ export class Hud {
     }
     if (s.mode === 'water' && !over) { this.lineup(game, r, s, w, W, H, tall, input); this.sets(game, s, w, W, H, tall, T); }
     if (s.soup.on) this.fight(r, s, app.actor?.mid, tall, my, input.touch);
-    if (s.mode === 'air' && s.cfg.ride.risk) this.landing(r, s, app.actor?.mid, tall, my);
-    if (s.riding && s.load > .1) this.spring(r, s, app.actor.mid);
+    if (!over) this.shout(app, s, dt);
     this.dirNow = w.dir; if (gauge && !over) { if (tall) this.stance(s, Math.round(W / 2), T + 90); else this.stance(s, Math.round(W / 2 - 116), H - 14); }
     if (s.state === S.CATCH) this.popRing(r, s, W, H, input.touch, tall, my);
     if (input.touch && !over) { const B = input.layout(), air = s.mode === 'air', wet = s.mode === 'water'; this.btn(B.a, wet ? 'PADDLE' : s.state === S.CATCH ? 'POP UP' : s.soup.on ? 'TAP!' : air && s.cfg.ride.risk ? 'POP OFF' : 'PUMP', input.btn.a.size || s.soup.on && game.time % .24 < .12 || s.state === S.CATCH && Math.abs(s.popOff) < s.perfect); this.btn(B.b, air ? 'GRAB' : wet ? s.z > 5 && !s.passed && !s.letGo ? 'PASS' : 'DUCK' : s.covered ? 'HAND' : w.kind.nose ? 'NOSE' : 'STALL', input.btn.b.size); const k = input.stick; if (k) { this.btn({ x: Math.round(k.ox), y: Math.round(k.oy), r: 26 }, '', 0); this.btn({ x: Math.round(k.ox + k.x * 26), y: Math.round(k.oy - k.y * 26), r: 9 }, '', 1); } }
@@ -70,7 +70,6 @@ export class Hud {
     const free = !s.covered && s.riding && s.tubeTime > .35 && s.age < .43; // out in the open: the time stands in gold until it is scored
     if ((s.covered || free) && s.tubeTime > .2) { text(c, s.tubeTime.toFixed(1), mid, y, free ? GOLD : CREAM, 4, .5); y += 36; if (!free && s.cfg.ride.tube) { const d = s.depth; this.meter(mid - 50, y, 100, d, d > .5 ? CORAL : GOLD, ''); c.fillStyle = CREAM; c.fillRect(mid, y - 2, 1, 6); text(c, 'X' + (.7 + d).toFixed(1), mid + 56, y - 3, CREAM); y += 10; } }
     if (s.soup.on) { if (this.msg) this.msg.age += dt; y += 48; } // fight() has the sky
-    else if (this.holding(s)) y += 40; // and so does landing()
     else if (s.weight.digging && s.mode !== 'water' && s.mode !== 'tumble') { if (this.msg) this.msg.age += dt; y = fit('PULL UP', fit('NOSE GOING UNDER!', y, CORAL), CREAM) + 4; } // nothing else matters just then
     else if (this.msg && (this.msg.age += dt) < this.msg.life) y = fit(this.msg.t, y - (s.covered ? 0 : Math.round(Math.max(0, .12 - this.msg.age) * 80)), this.msg.col) + 4;
     else if (this.named < 5 && s.mode === 'water' && !this.pops.length && (s.z - 7) / w.speed > 1.7 && WAVES[app.cfg.now]) { this.named += dt; y = fit('NEXT WAVE - ' + (app.r.phase || ''), y, TEAL, 1) + 3; y = fit(WAVES[app.cfg.now].name.toUpperCase(), y, GOLD) + 1; y = fit(WAVES[app.cfg.now].tip || '', y, CREAM, 1) + 4; }
@@ -93,15 +92,13 @@ export class Hud {
     for (const [R, cl, n] of [[R0 + 2, INK, 160], [R0 + 1, 'rgba(4,16,42,.6)', 160], [R0, 'rgba(4,16,42,.6)', 160], [R0 + 1, col, 160 * v], [R0, col, 160 * v]]) { c.fillStyle = cl; for (let a = 0; a < n; a++) { const t = a / 160 * 6.2832 - 1.5708; c.fillRect(Math.round(q.x + Math.cos(t) * R), Math.round(q.y + Math.sin(t) * R), 1, 1); } }
     const y = tall ? my : my - 4; text(c, touch ? 'TAP FAST!' : 'HIT SPACE FAST!', W / 2, y - (hit ? 2 : 0), this.shownT % .24 < .12 ? GOLD : CREAM, tall && touch ? 4 : tall ? 3 : 2, .5); const b = y + (tall ? 34 : 18), x = Math.round((W - w) / 2);
     c.fillStyle = INK; c.fillRect(x - 1, b - 1, w + 2, 8); c.fillStyle = col; c.fillRect(x, b, Math.round(w * v), 6); }
-  holding(s) { return s.mode === 'air' && s.cfg.ride.risk && s.t >= .25 && (s.left ?? 9) < .7 && !!(s.crash || s.grab || Math.abs(s.spinV) > 3.5 || Math.abs(s.flipV) > 3.5); } // still hanging on with the water coming up
-  landing(r, s, at, tall, my) { // coming down: a ring closes on the surfer. Gold: this will stick. Coral: it will not, let go
-    const left = s.left ?? 9; if (left > .85 || s.t < .25) return; const c = this.c, W = r.w, q = r.project(...(at || [s.x, s.y + .7, s.z])), warn = this.holding(s), bad = warn || !!s.crash, col = bad ? CORAL : GOLD, R0 = 19 + left * 34;
-    if (!s.air0.pop || s.air0.k < .6) for (const [R, cl] of [[R0 + 1, INK], [R0, col], [R0 - 1, col]]) { c.fillStyle = cl; for (let a = 0; a < 150; a++) { const t = a / 150 * 6.2832; c.fillRect(Math.round(q.x + Math.cos(t) * R), Math.round(q.y + Math.sin(t) * R), 1, 1); } }
-    if (warn) { this.msg = null; text(c, 'LET GO!', W / 2, tall ? my : my - 4, this.shownT % .16 < .08 ? CORAL : CREAM, tall ? 4 : 2, .5); } }
-  spring(r, s, at) { // legs loading: the ring fills, and turns gold where letting go will pay
-    const c = this.c, q = r.project(...(at || [s.x, s.y + .7, s.z])), rash = s.load > .4 && s.rash, hot = s.load > .4 && s.window && !rash, n = Math.round(96 * s.load); for (const [R, col] of [[21, INK], [20, rash ? CORAL : hot ? GOLD : CREAM], [19, rash ? CORAL : hot ? GOLD : CREAM]]) { c.fillStyle = col; for (let a = 0; a < n; a++) { const t = a / 96 * 6.2832 - 1.5708; c.fillRect(Math.round(q.x + Math.cos(t) * R), Math.round(q.y + Math.sin(t) * R), 1, 1); } }
-    if (hot || rash) text(c, rash ? 'SETTLE FIRST!' : 'LET GO!', Math.max(rash ? 82 : 44, Math.min(r.w - (rash ? 82 : 44), q.x)), r.h > r.w ? Math.max(this.low || 0, q.y - 58) : q.y - 32, rash ? CORAL : GOLD, r.h > r.w ? 2 : 1, .5);
-  }
+  shout(app, s, dt) { // what the surfer makes of it, in a bubble by their head: the landing is on, or it really is not
+    const m = mood(s), b = this.bub ||= { t: '', age: 9, k: 0 }, say = m && m.k === 'bad' ? 'UH OH!' : m && m.near || s.state === S.LAND && b.t === 'WOOO!' && s.t < .35 ? 'WOOO!' : ''; if (!app.paused) b.age += dt;
+    if (say && (b.t !== say || b.age > .45)) { if (b.t !== say || b.age > .6) b.k = 0; b.t = say; b.age = 0; } else if (say) b.age = Math.min(b.age, .2); if (!b.t || b.age > .45 || !['air', 'ride'].includes(s.mode)) { b.t = ''; return; } b.k = Math.min(1, b.k + dt * 9);
+    const c = this.c, r = app.r, bad = b.t === 'UH OH!', big = r.h > r.w ? 2 : 1, q = r.project(...(app.actor?.mid || [s.x, s.y + .7, s.z])), side = q.x > r.w * .5 ? -1 : 1, w = (b.t.length * 6 - 1) * big + 8 * big, h = 7 * big + 6 * big, col = bad ? CORAL : GOLD, sh = bad ? Math.round(Math.sin(this.shownT * 55)) : 0;
+    const x = Math.round(Math.max(4, Math.min(r.w - w - 4, q.x + side * 16 - (side < 0 ? w : 0)))) + sh, y = Math.round(Math.max(this.low + 4 || 4, q.y - 24 - h * b.k)), box = (x, y, w, h, cl) => { c.fillStyle = cl; c.fillRect(x + big, y, w - 2 * big, h); c.fillRect(x, y + big, w, h - 2 * big); };
+    box(x - 1, y - 1, w + 2, h + 2, INK); box(x, y, w, h, col); const tx = side > 0 ? x + 4 * big : x + w - 4 * big; for (let i = 0; i < 4 * big; i++) { const n = 4 * big - i; c.fillStyle = INK; c.fillRect(tx - (side > 0 ? 1 : n + 1), y + h + i, n + 2, 1); c.fillStyle = col; c.fillRect(tx - (side > 0 ? 0 : n), y + h + i, n, 1); }
+    text(c, b.t, x + 4 * big, y + 3 * big, INK, big, 0, null); }
   pill(x, y, w, h, label, f, pad = 5, big = 1) { const c = this.c; c.fillStyle = INK; c.fillRect(x, y, w, h); c.fillStyle = GOLD; c.fillRect(x + 1, y + 1, w - 2, 1); c.fillRect(x + 1, y + h - 2, w - 2, 1); c.fillRect(x + 1, y + 1, 1, h - 2); c.fillRect(x + w - 2, y + 1, 1, h - 2); text(c, label, x + w / 2, y + (h - 7 * big) / 2, GOLD, big, .5); this.menu.push({ x0: x - 4, x1: x + w + 4, y0: y - pad, y1: y + h + pad, f }); }
   heat(app, W, H, tall, T = 0) { // the three-minute contest: clock, best two waves, and the result
     const { game } = app, h = game.session, s = game.surfer, c = this.c, n = v => Math.round(v).toLocaleString('en-US'), y = H - (tall ? 112 : 96);

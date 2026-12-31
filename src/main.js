@@ -1,6 +1,6 @@
 import { defaults, WAVES, setWave, damp, lerp, clamp, smooth } from './config.js'; import { Game, STEP } from './game.js'; import { S } from './surfer/surfer.js'; import { how } from './surfer/fall.js';
 import { Renderer } from './render/renderer.js'; import { Particles } from './render/particles.js'; import { Camera } from './render/camera.js'; import { Track } from './render/track.js'; import { Actor } from './render/actor.js'; import { Weather, SKIES } from './render/weather.js';
-import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js'; import { Haptics } from './ui/haptics.js'; import { keepFresh } from './fresh.js';
+import { Input } from './ui/input.js'; import { Hud } from './ui/hud.js'; import { DevPanel } from './ui/devpanel.js'; import { Audio } from './ui/audio.js'; import { Haptics } from './ui/haptics.js'; import { mood } from './surfer/mood.js'; import { keepFresh } from './fresh.js';
 const $ = id => document.getElementById(id), KEY = 'swellseeker.tuning.v1', STARS = 'swellseeker.stars.v1', HEATS = 'swellseeker.heats.v1';
 class App {
   constructor() {
@@ -42,7 +42,7 @@ class App {
       if (e.type === 'drive') fx.burst(tx, ty, tz, 16 * e.q, 2.4);
       if (e.type === 'hit') { this.beat = .13 * Math.min(1.2, e.q); this.shake = .45 * e.q; this.eye.hit(e.q); this.buzz(12 + 14 * e.q); this.audio.splash(.35 + .4 * e.q); // the whole tail lets go: a fan of water off the top of the wave
         for (let n = 230 * e.q; n-- > 0;) { const a = -.5 + R() * 1.5, v = (3.5 + 8 * R()) * (.6 + .5 * e.q); fx.add({ x: tx + (R() - .5) * .5, y: ty + .1, z: tz + .1, vx: Math.cos(a) * v * -.35 + s.speed * .35, vy: 1.6 + Math.abs(Math.sin(a + .7)) * v * .85, vz: -.6 + R() * 3.4, size: .04 + R() * R() * .34, life: .55 + R() * .8, g: 8, drag: .7, bias: 2 }); } }
-      if (e.type === 'letgo') this.buzz(12, 30, 12); if (e.type === 'popoff') { this.buzz(16); this.audio.splash(.2); }
+      if (e.type === 'letgo') this.buzz(12, 30, 12); if (e.type === 'land') this.audio.drop(e.q ?? 1, s.riding); if (e.type === 'wipe') this.audio.scratch(); if (e.type === 'popoff') { this.buzz(16); this.audio.splash(.2); }
       if (e.type === 'soup') { this.shake = .7; this.buzz(40); this.audio.splash(.6); this.cue(.35, 130, 60); fx.burst(s.x, s.y, s.z, 40, 3.2); }
       if (e.type === 'soupTap') { fx.burst(tx, ty, tz, 9 + 10 * e.v, 2 + 1.6 * e.v); this.buzz(10 + 8 * e.v); this.audio.splash(.14 + .2 * e.v); this.audio.tap(.16, 170 + 300 * e.v, 150 + 330 * e.v); }
       if (e.type === 'soupOut') { fx.burst(s.x, s.y, s.z, 70, 4.6, { dy: 1.6 }); this.flash = Math.max(this.flash, .2); this.shake = .6; this.buzz(24, 40, 34); this.audio.splash(.6); this.audio.chime(2); }
@@ -65,6 +65,7 @@ class App {
     { const F = this.actor.pose.fall; if (F.hit) { const k = s.slam || .2; fx.crash(s.x, s.y, s.z, k); this.audio.slam(k); this.buzz(20 + 60 * k); this.lens = Math.max(this.lens || 0, smooth(.45, .9, k)); this.shake = .5 + 2 * k; this.flash = Math.max(this.flash, .3 * smooth(.6, 1, k)); if (k > .35) fx.burst(s.x, s.y + .1, s.z, 80, 4.2, { dy: 1.6 }); for (let i = 0; i < 12; i++) fx.add({ x: s.x + (R() - .5) * .9, y: s.y, z: s.z + (R() - .5) * .6, vx: (R() - .5) * 3, vy: 1.5 + R() * 3, vz: R() * 2, size: .15 + R() * .35, life: .4 + R() * .5, grow: .6 }); this.shake = Math.max(this.shake || 0, .8); this.audio.splash(.7); F.hit = false; } // the body going in
       if (s.state === S.WIPE && s.t > 1.4 + s.loft) for (let n = fx.rate('boil', 26, dt); n--;) fx.burst(s.x + (R() - .5) * .9, s.y + .03, s.z + (R() - .5) * .5, 1, .5, { dy: .5, set: { size: .05 + R() * .09, life: .25 + R() * .3 } }); // bubbles, then a hand
       if (F.busy && !F.on && F.climb > .46 && F.climb < .8) for (let n = fx.rate('kick', 55, dt); n--;) fx.burst(s.x - .3 + (R() - .5) * .5, s.y + .05, s.z - .9 + (R() - .5) * .3, 1, 1.3, { dy: 1 }); } // kicking up onto the board
+    { const m = mood(s), T = [tx, ty, tz]; if (m) { fx.glow(m, this.tail0 || T, T, dt, this.actor.f); if (m.k === 'good' && s.riding && this.mood0 !== 'good') this.buzz(14); } this.mood0 = m && m.k; this.tail0 = m ? T : null; } // light off the board says how it is going; a tick in the hand when the lip is ready
     if (s.riding || s.mode === 'floater') { const k = this.sprayK || 0, sg = Math.sign(s.omega || 0), h = s.heading, up = Math.sin(h - sg * 1.3), al = Math.cos(h - sg * 1.3);
       const c = this.actor.con;
       if (c.on && c.f) { // a sheet peels off the whole buried rail and is thrown wide of the turn; in trim a fine wash runs off both sides

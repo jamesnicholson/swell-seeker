@@ -2,6 +2,7 @@
 // skeleton is built from them, so bones keep their length and arms hang from shoulders. The order is a real surfer's:
 // eyes, then the front arm and chest, then the hips, with the back arm swinging through last; legs fold under load and push back out of it.
 // Cosmetic only: physics never reads this. T > 0 = turning toward the chest (toes), T < 0 = toward the back (heels).
+import { mood } from './mood.js';
 import { S } from './surfer.js';
 import { clamp, lerp, smooth } from '../config.js';
 const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, add = (a, b, k) => a.map((v, i) => v + b[i] * k);
@@ -47,7 +48,8 @@ export class Stance {
     const side = v => v > 0 ? ARMS.toes : ARMS.heels; set(side(lead), Math.min(1, a * 1.1)); back(side(T), Math.min(1, Math.abs(T) * 1.1)); set(ARMS.throw, thrown * .6); back(ARMS.throw, thrown * .85);
     w.fu += .34 * fall - .24 * climb; w.bu += .34 * climb - .04 * fall; // arms balance against the horizon, not the board
     if (load) { w.bu -= .3 * load; w.bf -= .3 * load; w.fu += .12 * load; } // wind up
-    if (air) { set(ARMS.air, .9); back(ARMS.air, .9); const q = s.t * 4.2; w.fu += .34 * Math.sin(q) - .55 * tuck; w.ff += .4 * Math.cos(q) + .25 * tuck; w.bu += .34 * Math.sin(q + 2.4) - .2 * tuck; w.bf += .4 * Math.cos(q + 2.4); } // arms circle to keep the board under them
+    if (air) { set(ARMS.air, .9); back(ARMS.air, .9); const q = s.t * 4.2; w.fu += .34 * Math.sin(q) - .55 * tuck; w.ff += .4 * Math.cos(q) + .25 * tuck; w.bu += .34 * Math.sin(q + 2.4) - .2 * tuck; w.bf += .4 * Math.cos(q + 2.4); // arms circle to keep the board under them
+      const m = mood(s), P = this.panic = (this.panic || 0) + ((m.k === 'bad' ? 1 : 0) - (this.panic || 0)) * .12, G = this.glad = (this.glad || 0) + ((m.k !== 'bad' && m.near ? 1 : 0) - (this.glad || 0)) * .1, z = time * 21; w.fu += P * (.35 + 1.1 * Math.sin(z)) + G * .75; w.bu += P * (.35 - 1.1 * Math.sin(z + .4)) + G * .8; w.ff += P * .8 * Math.cos(z * .8); w.bf -= P * .8 * Math.cos(z * .8); w.fo += .12 * G; w.bo += .12 * G; } else this.panic = this.glad = 0; // windmilling when it has gone wrong, both arms up and out when it is on
     if (tube) { set(ARMS.tube, .9); back(ARMS.tube, .9); }
     if (shaky) { const q = time * 9; w.fu += shaky * (.3 + .45 * Math.sin(q)); w.bu += shaky * (.3 - .45 * Math.sin(q + .5)); w.fold += .1 * shaky * Math.sin(q * .6); } // fighting for it
     w.fu += .07 * n(1.9, 2); w.ff += .06 * n(1.4, 5); w.bu += .08 * n(1.7, 6); w.bf += .07 * n(1.2, 3);

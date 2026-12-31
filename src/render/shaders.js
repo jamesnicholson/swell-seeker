@@ -206,6 +206,7 @@ void main(){ gl_Position=uVP*vec4(a.xyz,1.); float s=a.w*uPx/gl_Position.w; vSz=
 export const PART_FS = HEAD + `
 in vec4 vB; flat in float vSz; out vec4 o; // b: kind, life 0..1, seed, bias
 void main(){ vec2 q=(floor(gl_PointCoord*vSz)+.5)/vSz*2.-1.;
+  if(vB.x>2.5){ float l=1.-vB.y+.25*bayer(gl_FragCoord.xy)-.5*length(q); if(dot(q,q)>1.||vB.y>.55&&bayer(gl_FragCoord.xy)+.5>1.7-vB.y*1.4) discard; vec3 g=vB.x<3.5?vec3(1.,.82,.36):vB.x<4.5?vec3(1.,.36,.27):vec3(.62,.93,.90); o=vec4(l>.72?mix(g,vec3(1.,.98,.90),.8):l>.3?g:g*vec3(.98,.86,.70),1.); return; } // glowing: gold, coral or sea-green, bright whatever the light
   if(vSz<3.){ o=vec4(foam(.95-.35*vB.y,gl_FragCoord.xy),1.); return; }
   float n=texture(uNoise,q*.16+vB.z).a, fine=texture(uNoise,q*.34+vB.z*3.7+vB.y*.05).a;
   if(vB.x>1.5){ float d=(1.-length(q))*(.55+1.1*n)*(1.-vB.y)*min(1.,vB.y*7.+.25); vec2 id=floor(gl_PointCoord*vSz); if(d<.05+.95*fract(sin(dot(id,vec2(12.98,78.23))+vB.z*40.)*4375.5)) discard; o=vec4(foam(.86-q.y*.12,gl_FragCoord.xy),1.); return; } // mist: only a scatter of pixels, thinning out

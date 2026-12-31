@@ -64,9 +64,18 @@ export class Band {
   }
   mix(o, vol, id) { // o: how the ride is going, see Audio.update
     const c = this.c, set = (p, v, t) => p.setTargetAtTime(v, c.currentTime, t), song = SONGS[id] || SONGS.classic; if (!this.song) this.song = song; else this.wish = song === this.song ? null : song; // a new wave's tune waits for the end of the line
-    const on = vol > .01, lv = this.lv; lv.keys = 1; lv.bass = o.rest ? .5 : 1; lv.drums = o.rest ? 0 : o.ride ? 1 : .6; lv.lead = o.rest ? 0 : o.ride ? .35 + .65 * o.flow : .4; for (const k in lv) set(this.bus[k].gain, lv[k], .6);
-    set(this.out.gain, on ? vol * (o.under ? .75 : 1) : 0, .35); set(this.tone.frequency, o.under ? 380 : o.tube ? 1300 : o.rest ? 1500 : 3600 + 1800 * o.flow, o.under ? .08 : .3); set(this.wet.gain, o.tube ? 1 : .55, .3);
+    const on = vol > .01, lv = this.lv; this.vol = vol; lv.keys = 1; lv.bass = o.rest ? .5 : 1; lv.drums = o.rest ? 0 : o.ride ? 1 : .6; lv.lead = o.rest ? 0 : o.ride ? .35 + .65 * o.flow : .4;
+    if (!o.air) this.held = 0; else if (!o.rest) { this.held ||= c.currentTime; lv.drums = lv.bass = lv.lead = 0; lv.keys = .55; } const hush = c.currentTime < (this.quiet || 0); if (hush) for (const k in lv) lv[k] = 0; // up in the air the band holds its breath; after a scratch it says nothing
+    const back = c.currentTime < (this.back || 0); for (const k in lv) set(this.bus[k].gain, lv[k], hush ? .015 : o.air ? .09 : back ? .01 : .6);
+    set(this.out.gain, on ? vol * (o.under ? .75 : 1) : 0, .35); set(this.tone.frequency, o.under ? 380 : o.tube ? 1300 : o.rest ? 1500 : 3600 + 1800 * o.flow, o.under ? .08 : .3); set(this.wet.gain, o.tube || this.held ? 1 : .55, .3);
     if (on) this.fill(c.currentTime + .35); else this.next = null;
   }
+  drop(q, riding) { // stomped it: the bar starts again from the top, on the landing, with everybody in
+    const c = this.c, t = c.currentTime; if (!this.held || t - this.held < .35 || !(this.vol > .01)) return; this.held = 0; this.back = t + .3; this.next = t + .02; this.todo = null; if (!riding) return; const d = this.bus.drums, v = .6 + .4 * q; d.gain.cancelScheduledValues(t); d.gain.setValueAtTime(1, t);
+    this.note({ part: 'kick', v: 1.5 * v }, t + .02, .3); this.hush(t + .02, .8, 2700, .5, .42 * v, .02, d); this.lv.bass = this.lv.drums = 1; } // a soft cymbal over it
+  scratch() { // and when it goes wrong: a hand on the record
+    const c = this.c, t = c.currentTime; if (!this.held || !(this.vol > .01)) return; this.held = 0; this.quiet = t + .9; this.next = t + .95; this.todo = null; const q = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), s = c.createBufferSource(); s.buffer = this.noise; q.type = 'bandpass'; q.Q.value = 2.2; o.type = 'triangle';
+    const F = q.frequency, W = o.frequency; F.setValueAtTime(500, t); W.setValueAtTime(140, t); for (const [at, f] of [[.09, 2300], [.17, 700], [.25, 2000], [.42, 260]]) { F.exponentialRampToValueAtTime(f, t + at); W.exponentialRampToValueAtTime(f * .3, t + at); } // zip, zip, down
+    g.gain.setValueAtTime(0, t); for (const [at, v] of [[.012, .9], [.09, .5], [.11, .9], [.17, .4], [.2, .9], [.45, 0]]) g.gain.linearRampToValueAtTime(v, t + at); const k = c.createGain(); k.gain.value = .12; o.connect(k); k.connect(g); s.connect(q); q.connect(g); g.connect(this.out); s.start(t, Math.random() * 3); o.start(t); s.stop(t + .5); o.stop(t + .5); }
   get home() { return this.song ? this.song.key : 0; }
 }

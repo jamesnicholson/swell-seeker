@@ -38,7 +38,7 @@ Deeper pays more but the line gets tighter, and the tube spits: be near the mout
 Flow builds beside the curl and with linked moves, and drains on the shoulder. Full means more speed, spray and sound.
 Waves come in sets of three. The bars top left show this one and the two behind it; bigger waves score more.
 A heat is three minutes, best two waves count. Tap 3 MIN HEAT while waiting in the water.
-In the air: left/right spins, up/down flips. Let go of the stick and the grab before you touch down and the surfer spots the landing: the closing ring is gold when it will stick, coral when it will not. Still holding on, or still spinning, and you wipe out. Tap POP OFF (space) up there to fly out over the back and paddle for another; it pays less than riding it out. At the lip, one big hit is always fine, but hit after hit without settling and it throws you. `cfg.ride.risk` scales all this, 0 = off. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
+In the air: left/right spins, up/down flips. Let go of the stick and the grab before you touch down and the surfer spots the landing: the spray off the board glows gold when it will stick and sputters coral when it will not (they shout WOOO! or UH OH! too), and the band drops back in as you land. Still holding on, or still spinning, and you wipe out. Tap POP OFF (space) up there to fly out over the back and paddle for another; it pays less than riding it out. At the lip, one big hit is always fine, but hit after hit without settling and it throws you. `cfg.ride.risk` scales all this, 0 = off. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
 
 ## How it fits together
 - `src/config.js` every tunable; the dev panel is generated from it
