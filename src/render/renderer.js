@@ -1,6 +1,6 @@
 import * as SH from './shaders.js'; import { Light } from './looks.js'; import { tintSea } from './sprite.js';
 import { ROWS } from '../wave/profile.js';
-import { TV } from './track.js';
+import { TV } from './track.js'; import { PARTS } from './particles.js';
 import { COLS, STRIDE } from '../wave/wave.js';
 export const VIEW_H = 270, VIEW_W = 300;
 // Sideways: 270 pixels high, as wide as the screen. Upright: 300 wide and as tall as the screen, same pixel scale, more sky and sea.
@@ -41,7 +41,7 @@ export class Renderer {
     this.mesh = vao(() => { this.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferData(gl.ARRAY_BUFFER, COLS * ROWS * STRIDE * 4, gl.DYNAMIC_DRAW); attr([3, 3, 4], STRIDE);
       const ix = new Uint16Array((COLS - 1) * (ROWS - 1) * 6); let k = 0; for (let c = 0; c < COLS - 1; c++) for (let r = 0; r < ROWS - 1; r++) { const a = c * ROWS + r, b = a + ROWS; ix.set([a, b, a + 1, b, b + 1, a + 1], k); k += 6; }
       this.n = k; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); });
-    this.parts = vao(() => { this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, 2000 * 32, gl.DYNAMIC_DRAW); attr([4, 4], 8); });
+    this.parts = vao(() => { this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, PARTS * 32, gl.DYNAMIC_DRAW); attr([4, 4], 8); });
     this.trk = vao(() => { this.tb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.tb); gl.bufferData(gl.ARRAY_BUFFER, 240 * TV * 4, gl.DYNAMIC_DRAW); attr([4, 4], TV); });
     this.light = new Light(); this.lit = this.light.now; this.tex = {}; this.cam = { x: 0, y: 2, z: 12, yaw: .4, pitch: 0 }; this.vp = new Float32Array(16); this.resize();
   }
