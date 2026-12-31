@@ -42,6 +42,7 @@ class App {
       if (e.type === 'drive') fx.burst(tx, ty, tz, 16 * e.q, 2.4);
       if (e.type === 'hit') { this.beat = .13 * Math.min(1.2, e.q); this.shake = .45 * e.q; this.eye.hit(e.q); this.buzz(12 + 14 * e.q); this.audio.splash(.35 + .4 * e.q); // the whole tail lets go: a fan of water off the top of the wave
         for (let n = 230 * e.q; n-- > 0;) { const a = -.5 + R() * 1.5, v = (3.5 + 8 * R()) * (.6 + .5 * e.q); fx.add({ x: tx + (R() - .5) * .5, y: ty + .1, z: tz + .1, vx: Math.cos(a) * v * -.35 + s.speed * .35, vy: 1.6 + Math.abs(Math.sin(a + .7)) * v * .85, vz: -.6 + R() * 3.4, size: .04 + R() * R() * .34, life: .55 + R() * .8, g: 8, drag: .7, bias: 2 }); } }
+      if (e.type === 'letgo') this.buzz(12, 30, 12); if (e.type === 'popoff') { this.buzz(16); this.audio.splash(.2); }
       if (e.type === 'soup') { this.shake = .7; this.buzz(40); this.audio.splash(.6); this.cue(.35, 130, 60); fx.burst(s.x, s.y, s.z, 40, 3.2); }
       if (e.type === 'soupTap') { fx.burst(tx, ty, tz, 9 + 10 * e.v, 2 + 1.6 * e.v); this.buzz(10 + 8 * e.v); this.audio.splash(.14 + .2 * e.v); this.audio.tap(.16, 170 + 300 * e.v, 150 + 330 * e.v); }
       if (e.type === 'soupOut') { fx.burst(s.x, s.y, s.z, 70, 4.6, { dy: 1.6 }); this.flash = Math.max(this.flash, .2); this.shake = .6; this.buzz(24, 40, 34); this.audio.splash(.6); this.audio.chime(2); }

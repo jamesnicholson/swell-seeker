@@ -25,7 +25,7 @@ export class Input {
   // A finger on a button presses it. Anywhere else, left or right, it steers if it moves and is a tap if it does not.
   down(id, p) {
     this.any = true; this.mark(p); if (this.onTap(p)) return; const B = this.layout(), near = b => Math.hypot(p.x - b.x, p.y - b.y) < b.r + 5, hit = near(B.a) ? 'a' : near(B.b) ? 'b' : null;
-    if (hit) { this.btn[hit].add(id); this.q[hit] = 1; } else if (!this.stick) this.stick = { id, ox: p.x, oy: p.y, x: 0, y: 0, far: 0, t: performance.now() }; else { this.btn.a.add(id); this.q.a = 1; } // a second finger anywhere: the main action, tapped or held
+    if (hit) { this.btn[hit].add(id); this.q[hit] = 1; } else if (!this.stick) this.stick = { id, ox: p.x, oy: p.y, x: 0, y: 0, far: 0, t: performance.now() }; else if (this.mode() === 'air') { this.btn.b.add(id); this.q.b = 1; } else { this.btn.a.add(id); this.q.a = 1; } // a second finger anywhere: the main action, tapped or held. In the air that is the grab
   }
   mark(p) { this.marks.push({ x: p.x, y: p.y, t: performance.now() }); if (this.marks.length > 6) this.marks.shift(); }
   move(id, p) { const s = this.stick; if (!s || s.id !== id) return; let dx = p.x - s.ox, dy = p.y - s.oy; const l = Math.hypot(dx, dy); if (l > R) { s.ox += dx * (1 - R / l); s.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l; } s.x = dx / R; s.y = -dy / R; s.far = Math.max(s.far, Math.hypot(s.x, s.y)); }
