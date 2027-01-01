@@ -4,7 +4,7 @@ import { damp, lerp, clamp, smooth } from '../config.js'; import { S } from '../
 const VIEW_H = 270; // the pixel height that fov is measured over
 export class Camera {
   constructor() { this.reset(); }
-  reset() { this.q = null; this.swing = 0; this.kick = this.punch = 0; this.hold = 0; this.hid = this.day = this.out = this.round = 0; this.daylight = false; }
+  reset() { this.q = null; this.swing = 0; this.kick = this.punch = 0; this.hold = 0; this.hid = this.day = this.out = this.round = 0; this.lift = this.push = 0; this.daylight = false; }
   hit(q) { this.kick = Math.min(1, q); } // a power turn landed: push in for a moment
   shift(m) { const c = this.q; if (!c) return; c.z += m.dz; if (m.flip) { c.x = 2 * m.x - c.x; c.yaw *= -1; } this.swing = 0; } // a new wave is a new frame of reference
   // 1 = look down the line, 0 = look at the curl
@@ -46,8 +46,13 @@ export class Camera {
     const c = this.q; if (!c || Math.abs(c.x - t.x) > 40) this.q = { ...t }; else for (const k in t) c[k] = damp(c[k], t[k], k === 'x' ? 9 : k === 'z' ? (wet ? 30 : 5) : k === 'yaw' || k === 'd' ? 2.6 + 1.2 * Math.min(1, this.round) : 4 * plunge, dt);
     this.kick = damp(this.kick, 0, 4, dt); this.punch = damp(this.punch, this.kick, 16, dt);
     const q = this.q, d = q.d * (1 - .2 * react * this.punch), o = { x: q.x + Math.sin(q.yaw) * d, y: Math.max(.7, q.y + q.h), z: q.z + Math.cos(q.yaw) * d, yaw: q.yaw, pitch: q.pitch, fov: q.fov };
-    return this.frame(o, s, view, dt, wet || m === 'tumble' && s.z < -1 ? 0 : 1, tube);
+    return this.dry(this.frame(o, s, view, dt, wet || m === 'tumble' && s.z < -1 ? 0 : 1, tube), w, m === 'tumble', dt);
   }
+  // While the wave is tearing them apart it also rolls over the view: stay out of the water, by rising over it or backing off in front, from where the whole curtain is in the picture, unless that is much further
+  dry(o, w, on, dt) {
+    let up = 0, out = 0; if (on) { const c = this.slice ||= { Z: new Float64Array(ROWS), Y: new Float64Array(ROWS), S: new Float64Array(ROWS) }; for (const dx of [-1.5, 0, 1.5]) { w.sample(o.x + dx, c); for (let r = 0; r < ROWS; r++) { if (Math.abs(c.Z[r] - o.z) < 1.8) up = Math.max(up, c.Y[r] + 1.5 - o.y); if (c.Y[r] > o.y - 1.2) out = Math.max(out, c.Z[r] + 1.7 - o.z); } } if (up <= 0) out = 0; else if (up <= out * .4) out = 0; else { up = 0; out += 3; } }
+    const k = on ? 11 : 3; this.lift = damp(this.lift, up, k, dt); this.push = damp(this.push, out, k, dt); if (this.lift + this.push < .005) return o;
+    o.y += this.lift; o.z += this.push; o.pitch -= .8 * Math.atan(this.lift / 10); return o; }
   // Does the falling lip hang between the view and the surfer? Walks the line of sight and looks for the curtain in each slice of wave it passes through
   hidden(o, s, w, room = 0) {
     const c = this.slice ||= { Z: new Float64Array(ROWS), Y: new Float64Array(ROWS), S: new Float64Array(ROWS) }, far = w.prof.closeAge + .5; for (let k = 1; k < 10; k++) { const u = k / 10, x = o.x + (s.x - o.x) * u, a = w.ageAt(x); if (a < .3 - room || a > far || w.hollowAt(x) < .45) continue;

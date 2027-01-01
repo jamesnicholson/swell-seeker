@@ -67,7 +67,7 @@ export const WAVES = {
     height: 4.2, speed: 8, peelSpeed: 7.2, period: 2, intensity: 1, length: 80, consistency: .8, steepness: 1.2, plan: ['wall'], finish: true, feel: { aerial: 1.12, pump: 1.2 },
     board: { l: .96, w: 1, a: 'navy', b: 'gold' }, cam: { d: 1 }, sound: 1.1, goal: { key: 'move', label: 'BIGGEST MOVE', steps: [350, 1000, 1600] } },
   point:    { name: 'Point break',    note: 'One endless wall with every kind of section on it. Read what is coming.', tip: 'READ EACH SECTION AND MAKE IT', look: 'jade',
-    height: 4, speed: 7, peelSpeed: 5.8, period: 6, consistency: 1, length: 390, direction: 1, tube: 1.5, plan: ['wall', 'barrel', 'fat', 'ramp', 'foam'],
+    height: 4, speed: 7, peelSpeed: 5.8, period: 6, consistency: 1, length: 390, direction: 1, tube: 1.5, runout: 1.8, plan: ['wall', 'barrel', 'fat', 'ramp', 'foam'],
     board: { l: 1.06, w: .98, a: 'gold', b: 'teal' }, cam: { d: 1.04, yaw: .08 }, goal: { key: 'made', label: 'SECTIONS MADE', steps: [2, 5, 8] } },
   slab:     { name: 'Barrel reef',    note: 'The sea drops away and it throws from the first second. Get in and stay in.', tip: 'STALL TO GET IN, POINT DOWN THE LINE TO STAY', look: 'reef',
     height: 4.8, speed: 8.5, peelSpeed: 6.6, period: 6, intensity: 1, barrelSize: 1.35, barrelTime: 3, steepness: 1.4, curvature: 1.7, consistency: .95, length: 130, plan: ['barrel'], dredge: .11, hollow: 1,

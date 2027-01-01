@@ -185,7 +185,7 @@ export class Surfer {
     const weak = this.rideTime < 5 ? 0 : Math.max(smooth(-2.9, -4.3, c.age), smooth(.5, .28, c.H / (w.cfg.wave.height * w.size))), back = along < -.1 || c.age > this.ageWas + dt * .25; this.ageWas = c.age;
     if (weak < .1) { this.fade = Math.max(0, this.fade - dt); this.puff = Math.min(1, this.puff + .4 * dt); }
     else if (along < -.1) this.fade = Math.max(0, this.fade - .5 * dt); // heading home
-    else if (this.driveT <= 0 || this.puff < .6) this.fade += .3 * k * weak * (back ? .6 : 1) * dt;
+    else if (this.driveT <= 0 || this.puff < .6) this.fade += .3 * k * (w.kind.runout || 1) * weak * (back ? .6 : 1) * dt;
     if (this.fade > .3 && !this.faded) { this.faded = true; this.emit('fading'); } else if (this.fade < .05) this.faded = false;
     if (this.fade < 1) return false; this.runOut(); return true;
   }
