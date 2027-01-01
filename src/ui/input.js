@@ -34,7 +34,7 @@ export class Input {
   move(id, p) { const s = this.stick; if (!s || s.id !== id) return; let dx = p.x - s.ox, dy = p.y - s.oy; const l = Math.hypot(dx, dy); if (l > R) { s.ox += dx * (1 - R / l); s.oy += dy * (1 - R / l); dx *= R / l; dy *= R / l; } s.x = dx / R; s.y = -dy / R; s.far = Math.max(s.far, Math.hypot(s.x, s.y)); }
   up(id, clean) {
     if (clean) this.onLift && this.onLift();
-    const s = this.stick; if (s && s.id === id) { this.stick = null; const now = performance.now(); if (clean && (now - s.t) / 1000 < FLICK) {
+    const s = this.stick; if (s && s.id === id) { this.stick = null; if (clean && s.y > .35 && s.m === 'ride') this.q.lift = 1; /* letting go of a pull up the face: that is the pop */ const now = performance.now(); if (clean && (now - s.t) / 1000 < FLICK) {
       const mode = this.mode(); if (s.hold === 'a' || s.hold === 'b' && mode !== 'air') { /* that was a hold */ } else if (mode === 'water' && s.y < -.6 && -s.y > Math.abs(s.x) * 1.7) this.q.b = 1; /* down and under: not this one */ else if (s.far > .3) { const l = Math.hypot(s.x, s.y) || 1; if (mode !== 'soup') this.flick = { x: s.x / l, y: s.y / l, until: now + (mode === 'water' ? 450 : 320) }; if (mode === 'water' || mode === 'soup') this.q.a = 1; } // a quick swipe carries on after the finger lifts
       else { const T = this.taps; if (s.t - T.t < AGAIN) T.n++; else { T.n = 1; T.m = kind(mode); } T.t = now; // taps in a hurry belong together: two that began in the air bail out, pumping that runs on off the lip does not
         if (mode !== 'air') this.q.a = 1; else if (T.n === 2 && T.m === 'air') this.q.a = 1; else this.grabUntil = now + 450; } } } // tap: paddle, pop up, pump, or grab in the air
@@ -48,5 +48,5 @@ export class Input {
   }
   read(dir) { this.rest(); const k = this.keys, s = this.stick; let x = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0), y = (k.ArrowUp || k.KeyW ? 1 : 0) - (k.ArrowDown || k.KeyS ? 1 : 0); if (s && s.hold && Math.hypot(s.x, s.y) < .35) this.flick = null; /* a hold is not a nudge */ else if (s && s.far > .15) { x = s.x; y = s.y; this.flick = null; } else if (this.flick) { if (performance.now() < this.flick.until) { x = this.flick.x; y = this.flick.y; } else this.flick = null; }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    const o = { x: x * dir, y, a: !!(k.KeyJ || k.Space || this.btn.a.size || s && s.hold === 'a'), b: !!(k.KeyK || k.ShiftLeft || k.ShiftRight || this.btn.b.size || s && s.hold === 'b' || performance.now() < this.grabUntil), aP: !!this.q.a, bP: !!this.q.b }; this.q = {}; return o; }
+    const o = { x: x * dir, y, a: !!(k.KeyJ || k.Space || this.btn.a.size || s && s.hold === 'a'), b: !!(k.KeyK || k.ShiftLeft || k.ShiftRight || this.btn.b.size || s && s.hold === 'b' || performance.now() < this.grabUntil), aP: !!this.q.a, bP: !!this.q.b, lift: !!this.q.lift, soft: !!this.flick, held: !!s }; this.q = {}; return o; }
 }

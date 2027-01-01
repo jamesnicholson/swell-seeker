@@ -105,6 +105,7 @@ export class Surfer {
     this.leaveUp = inp.y > .35 && (this.warned || !!inp.b && c.age < .95); // asked to go over the top and out
     this.covered = hollow && c.age > .42 && c.age < closeA + .3 && this.f < (this.cfg.ride.tube && this.covered && !this.leaveUp ? 1 : .82); // up by the lip is still inside it, unless they mean to leave over the top
     const bw = this.weight, wk = this.cfg.ride.weight; const falling = this.first > .5 && this.heading < -.2; bw.step(dt, this, inp, falling); if (bw.under && falling) return this.wipe('NOSE DIVE');
+    this.ollie(dt, inp, c);
     // steering: the stick points where the board should go; let go and the surfer trims by themselves
     const mag = Math.hypot(inp.x, inp.y); let want, auto = mag < .22;
     if (auto) want = clamp(((this.covered ? .36 : .5) - this.f) * (this.covered ? lerp(2.6, .7, Math.min(1, this.cfg.ride.tube)) : 2.6), -.6, .55); else want = Math.atan2(inp.y, inp.x);
@@ -116,7 +117,7 @@ export class Surfer {
     const Pw = this.cfg.ride.power; if (inp.aP && Pw) this.loading = true; if (!Pw || this.covered || this.nose > .4) { this.loading = false; this.load = 0; }
     if (this.window) { this.late = .22; this.lateF = this.f; } else this.late = Math.max(0, (this.late || 0) - dt); // thumbs are a moment behind eyes
     if (this.loading) { if (inp.a) this.load = Math.min(1, this.load + dt / .55); else { this.loading = false; if (this.load > .4) this.release(this.load, c, Pw, inp); this.load = 0; if (!this.riding) return; } }
-    if (this.whip > 0) { this.whip -= dt; want = -1.05; auto = false; }
+    if (this.whip > 0) { this.whip -= dt; want = -1.05; auto = false; } else if (this.kick) { want = clamp(this.heading, .6, 1.35); auto = false; } // they have let go to pop: the board keeps running up at the lip
     this.aim = auto ? null : wrap(want - this.heading); // only the eyes and shoulders use this: they go first
     let d = wrap(want - this.heading); if (Math.abs(d) > 2.9 && this.turnDir) d = Math.abs(d) * this.turnDir; if (this.f < .2 && d < 0 && Math.abs(want) > 1.6 && this.heading < 1.5) d = -d; if (this.f < .2 && d > 0 && Math.abs(want) < 1.6 && this.heading < -1.6) d -= 2 * Math.PI; // no room to turn back through the trough: go round by way of the face, whichever way they are coming home
     if (w.segs.length && this.f > .9 && d > 0 && Math.abs(want) > 1.6 && this.heading < .6) d = -d; // nor up through the crest: come round by dropping down the face
@@ -260,10 +261,23 @@ export class Surfer {
   }
 
   // ---- in the air ---------------------------------------------------------------------------
+  // A real air is popped: pull up the face, then let go (or tap) just as the board meets the lip. Nothing else takes you higher than a hop.
+  // ripe: the moment is now. kick.q: how well it was timed, 1 = spot on
+  get popOn() { return Math.min(1, this.cfg.ride.risk); }
+  handsOff(inp) { return this.pulled && !inp.held && Math.abs(inp.y) < .2; } // hands off. Dragging from up to down is a top turn, not a pop
+  ollie(dt, inp, c) {
+    const up = Math.sin(this.heading), pull = inp.y > .35, in_ = up > .4 && this.f > .5 && !this.covered && !this.soup.on ? (.985 - this.f) * c.L / Math.max(.5, up * this.speed) : 9; this.toLip = in_; this.sinceTap = (this.sinceTap ?? 9) + dt;
+    this.ripe = this.popOn > 0 && pull && in_ < .22 && this.speed > 4 && !inp.b; if (this.kick && (this.kick.t -= dt) <= 0) this.kick = null;
+    const tap = inp.aP && this.sinceTap > .7; if (inp.aP) this.sinceTap = 0; // hammering it is not timing
+    if (this.popOn && !this.kick && in_ < .26 && !(this.load > .4) && (this.handsOff(inp) || inp.lift || pull && tap)) this.kick = { q: 1 - smooth(.07, .25, in_), t: .45 };
+    this.pulled = pull && !inp.soft; /* a quick swipe running out is not letting go */
+  }
+  // off balance: a pop that was nearly right throws the board round a little, and it is up to them to bring it back
+  knock(q) { const a = this.air0; a.q = q; a.off = this.popOn * 1.15 * smooth(.05, .3, q) * (1 - smooth(.55, .85, q)) * (this.stats.airs % 2 ? 1 : -1); }
   launch(c, vy, over = false) { // over: off a lip that is closing, flying out over the back of the wave
     this.barrelOut(); this.hopOff(); this.rampSeg = this.wave.segAt(this.x); this.drop = null;
-    const K = this.cfg.surfer; const R = Math.min(1, this.cfg.ride.risk); this.vy = this.lift(vy); this.vx = Math.cos(this.heading) * this.speed; if (this.wave.segs.length) this.vx = Math.max(this.vx, this.run * .95); /* the wave carries you along with it */ this.y = this.y + .05; this.air0 = { z: this.z, h: this.heading, y: this.y, sp: this.speed, over, k: +over, bal: this.balance, told: false, zip: R * smooth(4, 10, this.vy) }; const twist = R * clamp((this.omega || 0) * .7, -2.6, 2.6);
-    this.held = this.stick; this.spin = 0; this.flip = 0; this.spinV = twist; /* the turn they left the lip with comes along; they bring it straight on the way */ this.flipV = 0; this.grab = null; this.grabbed = null; this.grabT = 0; this.apex = this.y; this.stats.airs++; this.turnDir = 0; this.turnAcc = 0; this.set(S.AIR); this.load = 0; this.loading = false; this.emit('launch', { k: clamp(this.vy / 9, .3, 1.2) });
+    const K = this.cfg.surfer; const R = Math.min(1, this.cfg.ride.risk); const full = this.lift(vy), q = this.kick?.q ?? 0; this.vy = Math.max(Math.min(full, 3.2), full * lerp(1, lerp(.5, 1.03, q), R)); this.vx = Math.cos(this.heading) * this.speed; if (this.wave.segs.length) this.vx = Math.max(this.vx, this.run * .95); /* the wave carries you along with it */ this.y = this.y + .05; this.air0 = { z: this.z, h: this.heading, y: this.y, sp: this.speed, over, k: +over, bal: this.balance, told: false, full, zip: R * smooth(4, 10, this.vy) }; const twist = R * clamp((this.omega || 0) * .7, -2.6, 2.6);
+    this.held = this.stick; this.spin = 0; this.flip = 0; this.spinV = twist; /* the turn they left the lip with comes along; they bring it straight on the way */ this.flipV = 0; this.grab = null; this.grabbed = null; this.grabT = 0; this.apex = this.y; this.stats.airs++; this.knock(q); this.air0.done = !!this.kick; this.kick = null; this.ripe = false; this.turnDir = 0; this.turnAcc = 0; this.set(S.AIR); this.load = 0; this.loading = false; this.emit('launch', { k: clamp(this.vy / 9, .3, 1.2) });
   }
   // How hard the lip throws you. Height goes with the square of this, so a slow hit is a hop and a fast one is a flight; past about seven metres it tails off
   lift(vy) { const k = this.cfg.surfer.aerial * (this.feel.aerial || 1), v = Math.max(3, vy * (.62 + .05 * vy)) * k; return lerp((vy * .82 + 1.6) * k, v > 10 ? 10 + (v - 10) * .45 : v, Math.min(1, this.cfg.ride.risk)); }
@@ -272,12 +286,13 @@ export class Surfer {
   // Would it stick if they came down right now? The screen shows this, and land() goes by it
   get crash() {
     const r = this.cfg.ride.risk, K = this.cfg.surfer, side = Math.abs(wrap(this.spin * 2)) / 2, end = wrap(this.flip), R = Math.min(1, r), err = lerp(Math.max(side, Math.abs(end)), Math.hypot(side, end), R), rate = Math.max(Math.abs(this.spinV), Math.abs(this.flipV)), wild = r && rate > 3.5; // still going round as they touch
-    const ok = (.55 + K.forgiving * .5) * (wild ? 1 - .4 * Math.min(1, r) : 1) * (r ? lerp(1, .75 + .25 * this.air0.bal, Math.min(1, r)) : 1) * (1 - R * (.2 + .22 * smooth(6, 12, this.impact))) + (this.air0.pop ? .2 : 0); /* the further you drop, the straighter the board has to be */ this.err = err / ok;
+    const ok = (.55 + K.forgiving * .5) * (wild ? 1 - .4 * Math.min(1, r) : 1) * (r ? lerp(1, .75 + .25 * this.air0.bal, Math.min(1, r)) : 1) * (1 - R * (.2 + .3 * smooth(5, 10, this.impact))) + (this.air0.pop ? .2 : 0); /* the further you drop, the straighter the board has to be */ this.err = err / ok;
     if (err > ok || r && rate > 5) return !r || wild ? 'OVER-ROTATED' : Math.abs(end) < side ? 'LANDED SIDEWAYS' : Math.abs(end) > 2 ? 'LANDED UPSIDE DOWN' : end > 0 ? 'LANDED TAIL FIRST' : 'LANDED NOSE FIRST'; if (this.grab && this.grabT < .12) return 'LATE GRAB';
     return r && this.grab && this.grabT > .55 ? 'TOO COCKY! HELD THE GRAB' : ''; // a tap lets go by itself
   }
   get impact() { return Math.sqrt(Math.max(0, this.vy * this.vy + 2 * this.airG * (this.y - (this.lp?.y ?? this.y)))); } // how fast they will be falling when they touch
   air(dt, inp, c) {
+    if (!this.air0.done && this.popOn) { if (this.t > .16) this.air0.done = true; else if (this.handsOff(inp) || inp.lift || inp.aP) { const q = 1 - smooth(.04, .17, this.t) * .8; this.air0.done = true; this.vy += this.air0.full * this.popOn * (lerp(.5, 1.03, q) - .5); this.air0.zip = this.popOn * smooth(4, 10, this.vy); this.knock(q); this.emit('popair', { q }); } this.pulled = inp.y > .35 && !inp.soft; } // a hair late still counts, for less
     if (inp.aP && this.t > .25 && this.cfg.ride.risk && !this.air0.over && (this.left ?? 1) > .4) { this.air0.over = this.air0.pop = true; this.vy += 1.6; this.air0.T = clamp(this.left + .1, .5, .9); this.emit('popoff'); } // enough of this wave: a kick, and out over the back. About to touch down it is too late: land it first
     if (this.air0.over) this.air0.k = Math.min(1, this.air0.k + dt / (this.air0.T || .4));
     if (this.held) { inp = { ...inp }; ['x', 'y'].forEach((k, i) => { if (this.held[i] === null) return; if (Math.abs(inp[k] - this.held[i]) > .4 || Math.abs(inp[k]) < .15) this.held[i] = null; else inp[k] = 0; }); } // the thumb that steered you off the lip is not asking for a spin: move it or let go first
@@ -287,8 +302,9 @@ export class Surfer {
     this.left = (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * this.airG * (this.y - yl)))) / this.airG;
     const T = 8.2 * K.turn, ax = Math.abs(inp.x) > .3 ? inp.x : 0, ay = Math.abs(inp.y) > .45 && Math.abs(inp.y) > Math.abs(inp.x) * .8 ? inp.y : 0;
     if (this.t > .1) { this.spinV = damp(this.spinV, -(ay ? 0 : ax) * T, 7, dt); this.flipV = damp(this.flipV, ay * T * .95, 7, dt); }
-    if (!ax && !ay) { // let go of the stick and the surfer spots the landing
-      const k = (5 + 9 * K.forgiving) * lerp(1, .62, Math.min(1, this.cfg.ride.risk)) /* it takes a moment: let go in time */ * (this.grab && this.cfg.ride.risk ? .5 : 1), near = (a, m) => Math.round(a / m) * m; this.spin = damp(this.spin, near(this.spin + this.spinV * .12, Math.PI), k * .6, dt); this.flip = damp(this.flip, near(this.flip + this.flipV * .12, 2 * Math.PI), k * .6, dt); }
+    if (ax || ay) this.air0.off = damp(this.air0.off || 0, 0, 9, dt); // any nudge in the air straightens a crooked take-off
+    if (!ax && !ay) { // let go of the stick and the surfer spots the landing, if it is nearly there: a turn stopped half way stays half way
+      const k = (5 + 9 * K.forgiving) * lerp(1, .62, Math.min(1, this.cfg.ride.risk)) /* it takes a moment: let go in time */ * (this.grab && this.cfg.ride.risk ? .5 : 1), near = (a, m) => Math.round(a / m) * m, a = this.spin + this.spinV * .12, b = this.flip + this.flipV * .12, A = near(a, Math.PI), B = near(b, 2 * Math.PI), R = this.popOn, save = (e, lo, hi) => 1 - R * smooth(lo, hi, e); this.spin = damp(this.spin, A + (this.air0.off || 0), k * .6 * save(Math.abs(a - A), .4, .85), dt); this.flip = damp(this.flip, B, k * .6 * save(Math.abs(b - B), .8, 1.5), dt); }
     this.spin += this.spinV * dt; this.flip += this.flipV * dt;
     if (inp.b && !this.grab) this.grab = this.grabbed = inp.y > .4 ? 'superman' : inp.y < -.4 ? 'tail' : inp.x < -.4 ? 'method' : 'indy'; if (!inp.b) this.grab = null; else this.grabT += dt;
     if (ax || ay || this.grab) this.set(S.TRICK); this.crouch = damp(this.crouch, this.grab || ay ? 1 : .45, 9, dt); this.lean = damp(this.lean, 0, 6, dt); this.heading = damp(this.heading, lerp(this.air0.h > 1.6 ? 1.6 : this.air0.h * lerp(.55, .9, this.air0.zip * smooth(-1, 4, this.vy)), this.air0.pop ? 1.35 : -.75, prog), 5, dt); if (!this.air0.told && this.left < .7 && this.cfg.ride.risk && (this.grab || ax || ay)) { this.air0.told = true; this.emit('letgo'); }
@@ -298,8 +314,8 @@ export class Surfer {
   comeRound() { const a = wrap(this.spin), b = wrap(this.flip), m = Math.max(Math.abs(a), Math.abs(b)); this.slide = m > .04 ? { a, b, t: 0, T: .14 + .16 * m } : null; }
   land(c) {
     const bad = this.crash, over = this.air0.over; if (!over && (c.age > (c.hollow > .45 ? 1.0 : this.wave.segs.length ? 3.2 : 2) || c.age < -7)) return this.wipe('LANDED IN THE WHITEWATER'); if (bad) return this.wipe(bad);
-    const q = 1 - this.err, high = this.apex - this.air0.y, big = lerp(clamp(high / 2, .6, 1.8), clamp(high / 2.3, .5, 2.4), Math.min(1, this.cfg.ride.risk)), [n, p] = nameAir({ spin: this.spin, flip: this.flip, grab: this.grabT > .14 ? this.grabbed : null, side: this.wave.dir > 0 ? 'BACKSIDE' : 'FRONTSIDE' });
-    const pts = this.combo.add(n, p, big * (.65 + .5 * q) * (over ? this.air0.pop ? .75 : 1.4 : 1)); /* riding it out pays more than bailing out the back */ this.emit('trick', { name: (over ? 'FLY-OUT ' : q > .75 ? 'STOMPED ' : '') + n, pts, mult: this.combo.mult }); this.emit('land', { q, k: clamp(this.impact / 9, .4, 1.4) }); this.goal.move('air', pts); this.goal.run.air++; this.flow.move('air', n); if (this.rampSeg?.type === 'ramp') this.made(this.rampSeg);
+    const q = 1 - this.err, high = this.apex - this.air0.y, big = lerp(clamp(high / 2, .6, 1.8), clamp(high / 2.3, .2, 2.4), Math.min(1, this.cfg.ride.risk)), [n, p] = nameAir({ spin: this.spin, flip: this.flip, grab: this.grabT > .14 ? this.grabbed : null, side: this.wave.dir > 0 ? 'BACKSIDE' : 'FRONTSIDE' });
+    const pts = this.combo.add(n, p, big * (.65 + .5 * q) * (over ? this.air0.pop ? .75 : 1.4 : 1)); /* riding it out pays more than bailing out the back */ this.emit('trick', { name: (over ? 'FLY-OUT ' : q > .75 ? 'STOMPED ' : '') + n, pts, mult: this.combo.mult }); this.emit('land', { q, k: clamp(this.impact / 9, .4, 1.4) }); this.goal.move('air', pts); if (!this.popOn || high > 1) this.goal.run.air++; /* a hop is not an air */ this.flow.move('air', n); if (this.rampSeg?.type === 'ramp') this.made(this.rampSeg);
     this.comeRound(); if (over) { this.spin = this.flip = 0; this.grab = null; return this.exit(true); }
     this.skid = { dv: Math.max(4.5, this.air0.sp * lerp(.6, 1.04, q)) - this.speed, t: .2 }; this.heading = clamp(this.heading, -.8, -.45); this.f = .66; this.omega = 0; this.whip = 0; this.wave.pointOn(c, .66 * c.L, this.p); this.from(this.p.y, this.p.z, .22); this.balance = Math.min(this.balance, .45 + .55 * q); this.spin = this.flip = 0; this.grab = null; this.set(S.LAND);
   }

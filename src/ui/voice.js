@@ -19,6 +19,7 @@ const TIPS = [
   ['tube2', 'Hold still, let it cover you', 'Hold shift and let it cover you', (s, w, g) => s.riding && !s.covered && g.next === 'barrel', 2],
   ['inside', 'Stay in the middle...', 0, s => s.covered && s.tubeTime > .5 && s.edge.k < .1, 2],
   ['out', 'Tap to pump for daylight!', 'Space to pump for daylight!', s => s.covered && s.tubeTime > 1.8 && s.edge.k < .1 && !(s.driveT > 0), 3],
+  ['ollie', 'Pull up, let go at the lip!', 0, s => calm(s) && s.rideTime > 3 && s.speed > 6 && s.f < .6, 3],
   ['ramp', 'Ramp coming, hit the lip!', 0, (s, w, g) => calm(s) && g.next === 'ramp', 2],
   ['fat', 'Slow water, turn back to the foam', 0, (s, w, g) => calm(s) && g.here === 'fat' && s.age < -.8, 2],
   ['foam', 'Broken bit, go up and over it', 0, (s, w, g) => calm(s) && g.next === 'foam', 2],
@@ -63,7 +64,7 @@ export class Voice {
     return this.now;
   }
   event(e, s) { const pts = v => '+' + Math.round(v || 0).toLocaleString('en-US');
-    if (e.type === 'wipe') { this.clear(); this.after = lesson(e.cause); } // let the slam speak, explain once they are up
+    if (e.type === 'wipe') { this.clear(); this.after = /SIDEWAYS/.test(e.cause) && Math.abs(s?.air0?.off || 0) > .3 ? 'Let go right at the lip!' : lesson(e.cause); } // let the slam speak, explain once they are up
     if (e.type === 'surface' && this.after) { this.say(this.after, CHEER); this.after = ''; }
     if (e.type === 'ride') this.last = e.pts; if (e.type === 'exit') { this.clear(); this.say((e.clean ? 'Nice one! ' : e.how === 'pop' ? 'Popped off! ' : 'That\'s the end of it. ') + pts(this.last), CHEER, { col: e.clean ? 'good' : '' }); }
     if (e.type === 'pop') this.say({ perfect: 'Perfect!', good: 'Good drop!', early: 'A bit early!', late: 'A bit late!', slow: 'Bit slow!' }[e.q], CHEER, { hold: 1.3, col: e.q === 'perfect' ? 'good' : '' });
