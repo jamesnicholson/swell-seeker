@@ -8,7 +8,7 @@ export class Track {
   clear() { this.p.length = 0; this.runs.length = 0; this.cut = true; }
   update(dt, con, w) {
     for (const q of this.p) q.t += dt; while (this.p.length && (this.p[0].t > LIFE || this.p.length > MAX)) this.p.shift();
-    const head = []; if (con && con.on) {
+    const head = []; if (con && con.on && con.wet !== false) { // clear of the water there is nothing to cut
       const at = a => ({ x: con.x + con.f[0] * a + con.lx * con.rail, s: con.s + con.fs * a + con.ls * con.rail - w.z, t: 0, k: con.bite, side: con.side, cut: false });
       const tail = at(-.75), last = this.p[this.p.length - 1], d = last ? Math.hypot(tail.x - last.x, tail.s - last.s) : 9;
       if (this.cut || d > .16) { this.len += Math.min(d, 1); tail.len = this.len; tail.cut = this.cut || d > 3; this.p.push(tail); this.cut = false; }

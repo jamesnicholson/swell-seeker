@@ -98,7 +98,7 @@ export class Surfer {
   ride(dt, inp, c) {
     if (this.leaving) return this.leave(dt, inp, c);
     if (this.skid) { const k = Math.min(dt, this.skid.t); this.speed += this.skid.dv * k / .2; if ((this.skid.t -= dt) <= 0) this.skid = null; } // a rough landing scrubs the speed off through the skid
-    const K = this.cfg.surfer, w = this.wave, F = this.feel, closeA = w.prof.closeAge, hollow = c.hollow > .45, seg = w.segAt(this.x), foam = w.foamAt(this.x), y0 = this.y, z0 = this.z; this.place(c, dt); if (this.t > dt && Math.hypot(this.y - y0, this.z - z0) > .3) { const y = this.y, z = this.z; this.y = y0; this.z = z0; this.from(y, z, .25); this.y = y; this.z = z; } // where the wave folds over itself, slide, never pop
+    const K = this.cfg.surfer, w = this.wave, F = this.feel, closeA = w.prof.closeAge, hollow = c.hollow > .45, seg = w.segAt(this.x), foam = w.foamAt(this.x), y0 = this.y, z0 = this.z, was = this.spot; this.place(c, dt); this.spot = { y: this.y, z: this.z }; /* a jump is from spot to spot: measured from a surfer still sliding, the slide would start over every frame and never end */ if (this.t > dt && Math.hypot(this.y - (this.drop && was ? was.y : y0), this.z - (this.drop && was ? was.z : z0)) > .3) { const y = this.y, z = this.z; this.y = y0; this.z = z0; this.from(y, z, .25); this.y = y; this.z = z; } // where the wave folds over itself, slide, never pop
     this.seg = seg;
     const fz = this.z; this.ease(dt);
     const soup = this.soup.step(dt, inp, c), surge = this.soup.surge > 0; if (!this.riding || this.passed) return; if (soup) inp = { ...inp, a: false, aP: false, b: false }; // it has you: thumbs are for tapping out

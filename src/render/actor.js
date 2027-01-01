@@ -51,7 +51,7 @@ export class Actor {
     const o = this.con; o.on = on; if (!on) { this.dip = this.dipV = 0; return o; }
     const c = w.sample(s.x), s0 = s.f * c.L, a = {}, b = {}, ang = p => Math.atan2(p.ty, -p.tz), h = s.heading, T = [0, Math.sin(sl), -Math.cos(sl)], N = [0, Math.cos(sl), Math.sin(sl)], ch = Math.cos(h), sh = Math.sin(h), L = s.lean || 0;
     w.pointOn(c, Math.max(0, s0 - .5), a); w.pointOn(c, s0 + .5, b); let k = ang(b) - ang(a); if (k > Math.PI) k -= 2 * Math.PI; if (k < -Math.PI) k += 2 * Math.PI; k = Math.max(-.5, Math.min(.7, k)); o.bend = o.bend === undefined ? k : o.bend + (k - o.bend) * (1 - Math.exp(-10 * dt));
-    const flow = s0 - c.S[0] - c.Z[0], r = d => w.ripple(s.x + ch * d, flow + sh * d); o.rip = r(0); o.bite = Math.min(1, Math.abs(L) * 1.15); o.side = Math.sign(L);
+    const at = w.under(c, s.z, s.y, this.spot ||= {}), flow = at.s - c.S[0] - c.Z[0], /* under the board as it is drawn, or the track comes loose from it */ r = d => w.ripple(s.x + ch * d, flow + sh * d); o.rip = r(0); o.bite = Math.min(1, Math.abs(L) * 1.15); o.side = Math.sign(L); o.wet = at.off < .45;
     // nose rides clear of the curve and the chop; standing on the tail to stall lifts it more
     o.trim = .055 + .42 * Math.max(0, o.bend) * sh * sh + (r(.6) - r(-.6)) / 1.2 * .8 + (s.stall ? .10 : 0) - (s.pump > .16 ? .05 : 0) - (s.weight ? .07 * s.weight.fore + .2 * Math.min(1, s.weight.press) : 0); // over the tail lifts the nose, over the front foot sets it down, too far and it goes under
     const want = -.035 * o.bite - (s.pump > .16 ? .05 : s.pump > 0 ? -.05 : 0) - (s.stall ? .02 : 0); if (s.state === S.LAND && this.was !== S.LAND) this.dipV = -2.2; this.was = s.state;

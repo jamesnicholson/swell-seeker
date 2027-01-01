@@ -68,6 +68,8 @@ export class Wave {
     out.z = lerp(c.Z[i], c.Z[i + 1], f); out.y = lerp(c.Y[i], c.Y[i + 1], f);
     out.tz = dz / l; out.ty = dy / l; out.row = i + f; return out;
   }
+  under(c, z, y, out = {}) { // the spot on the face nearest to z,y: arc length there, and how far off it is. Someone sliding down to the face is not yet where they are heading
+    let best = 1e9; for (let i = 0; i < R_TOP; i++) { const dz = c.Z[i + 1] - c.Z[i], dy = c.Y[i + 1] - c.Y[i], f = clamp(((z - c.Z[i]) * dz + (y - c.Y[i]) * dy) / (dz * dz + dy * dy || 1), 0, 1), d = Math.hypot(c.Z[i] + dz * f - z, c.Y[i] + dy * f - y); if (d < best) { best = d; out.s = lerp(c.S[i], c.S[i + 1], f); } } out.off = best; return out; }
   surfaceY(c, z) { let y = -9; for (let i = 0; i < ROWS - 1; i++) { const a = c.Z[i], b = c.Z[i + 1];
     if ((a - z) * (b - z) <= 0 && a !== b) y = Math.max(y, lerp(c.Y[i], c.Y[i + 1], (z - a) / (b - a))); } return y < -8 ? 0 : y; }
 
