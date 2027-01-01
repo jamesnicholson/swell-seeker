@@ -13,16 +13,19 @@ Play: https://jamesnicholson.github.io/swell-seeker/
 ## Controls
 | | Touch | Keyboard |
 |---|---|---|
-| Steer / paddle | left thumb, stick appears where you press | arrows or WASD |
-| Paddle harder in the water, pop up on the wave, pump while riding | PADDLE / POP UP / PUMP | Space or J |
-| Power turn: hold to load, let go at the lip (or at the bottom for speed) | hold PUMP, or hold a second finger anywhere | hold Space or J |
-| Stall for the barrel, hand in the wall inside it, grab in the air, let a wave go or duck-dive in the water | STALL / HAND / GRAB / PASS / DUCK | Shift or K |
+| Steer / paddle | swipe or drag anywhere | arrows or WASD |
+| Paddle harder in the water, pop up on the wave, pump while riding | tap anywhere | Space or J |
+| Power turn: hold to load, let go at the lip (or at the bottom for speed) | tap, then press again and hold; or hold a second finger | hold Space or J |
+| Stall for the barrel, hand in the wall inside it, walk to the nose | press and hold still; steering ends it | Shift or K |
+| Grab in the air | tap, or hold as long as you like | Shift or K |
+| Let a wave go and duck under it | swipe down | Shift or K |
+| Bail out of an air, over the back | tap twice | Space or J |
 | Pause, restart, slow-mo, debug, dev panel, mute | top right; on a phone, pausing opens a menu with sound, music, tips, vibration, heats, full screen and turn, either way up | P, R, T, B, Tab, M |
 
-Catching: paddle to the buoy, keep paddling as the wave arrives (stick, button or both), then press as the bubble
+Catching: paddle to the buoy, keep paddling as the wave arrives (swipes, taps or both), then press as the bubble
 fills to the brim. A perfect pop-up is the fastest drop; early, late or no press still gets you up, but slower.
 
-On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pump, or grab in the air. The buttons do the same jobs. Upright and sideways are both framed for play: turn the phone, or tap TURN if rotation is locked.
+On a phone: swipe or drag anywhere to steer, tap anywhere to paddle, pop up, pump, or grab in the air. There are no buttons. Upright and sideways are both framed for play: turn the phone, or tap TURN if rotation is locked.
 
 The stick points where the board should go. Let go and the surfer trims on their own.
 The first bottom turn: after the pop-up the surfer rides the drop to the bottom, then leans into one long arc back up. Steer to start it sooner.
@@ -31,14 +34,14 @@ Leaving the page mid-ride (a call, a message) pauses the game.
 The weather changes by itself as you surf. The dev panel (Tab, or DEV PANEL in the pause menu) can hold any one: Weather, next to Time of day.
 Weight: the stick is read from the board's point of view. In the drop, pull up to sit back and keep the nose clear; straight down buries it. While riding, a harder push leans harder, a softer one draws a longer turn that keeps its speed. When the nose is going under the surfer says so. Android phones feel it too; where the browser cannot vibrate there is a soft knock instead.
 
-Leaving a wave: hold stall and go up and over the back. Once CLOSEOUT is called, going up is enough.
-Caught in the foam: it drags you back and pulls you under, and steering will not save you. Tap fast, anywhere or on the button, to fill the bubble and burst back out to the clean face; stop and it empties. Bigger waves pull harder, and so does every time after the first. Once the closeout is called there is no face left, so breaking free takes you out over the back.
+Leaving a wave: stall, then go up and over the back (hold still for a moment, then pull straight up). Once CLOSEOUT is called, going up is enough.
+Caught in the foam: it drags you back and pulls you under, and steering will not save you. Tap fast, anywhere, to fill the bubble and burst back out to the clean face; stop and it empties. Bigger waves pull harder, and so does every time after the first. Once the closeout is called there is no face left, so breaking free takes you out over the back.
 In the barrel: let go to drift deeper, point down the line to hold, pump to drive out. There is a sweet spot, mid-face and clear of the foam ball: sparks off the board are gold in it and turn coral when you leave it, and the surfer says which way you have strayed. Too high and you go over the falls, too low and the lip lands on you, too deep and it swallows you, unless you pump back out: BACK FROM THE DEEP, the best trick in there.
 Deeper pays more but the line gets tighter, and the tube spits: be near the mouth when it does and it fires you out.
 Flow builds beside the curl and with linked moves, and drains on the shoulder. Full means more speed, spray and sound.
 Waves come in sets of three. The bars top left show this one and the two behind it; bigger waves score more.
 A heat is three minutes, best two waves count. Tap 3 MIN HEAT while waiting in the water.
-In the air: how high you go depends on how fast you hit the lip, from a hop to a seven metre flight, so pump first. Left/right spins, up/down flips. The board has to come down pointing along the wave: sideways, nose first, tail first or upside down is a wipeout, and the further you fall the straighter it must be. Let go of the stick and the grab in good time (half a second is safe for a spin, a little more for a flip) and the surfer brings it round: the spray off the board glows gold when it will stick and sputters coral when it will not (they shout WOOO! or UH OH! too), and the band drops back in as you land. Still holding on, or still spinning, and you wipe out. Tap POP OFF (space) up there to fly out over the back and paddle for another; it pays less than riding it out. At the lip, one big hit is always fine, but hit after hit without settling and it throws you. `cfg.ride.risk` scales all this, 0 = off. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
+In the air: how high you go depends on how fast you hit the lip, from a hop to a seven metre flight, so pump first. Left/right spins, up/down flips. The board has to come down pointing along the wave: sideways, nose first, tail first or upside down is a wipeout, and the further you fall the straighter it must be. Let go of the stick and the grab in good time (half a second is safe for a spin, a little more for a flip) and the surfer brings it round: the spray off the board glows gold when it will stick and sputters coral when it will not (they shout WOOO! or UH OH! too), and the band drops back in as you land. Still holding on, or still spinning, and you wipe out. Tap twice (space) up there to fly out over the back and paddle for another; it pays less than riding it out. At the lip, one big hit is always fine, but hit after hit without settling and it throws you. `cfg.ride.risk` scales all this, 0 = off. Grab with the stick up = superman, down = tail, back = method, otherwise indy.
 
 ## How it fits together
 - `src/config.js` every tunable; the dev panel is generated from it
