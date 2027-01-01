@@ -79,6 +79,7 @@ class App {
       const row = s.p.row || 24; for (let n = fx.rate('wake', c.on ? 8 : 26 + s.speed * 4, dt); n--;) fx.trail(tx + (R() - .5) * .3, row + (R() - .5), .07 + R() * .1, .35 + R() * .5); }
     if (s.state === S.PADDLE || s.state === S.CATCH) { for (let n = fx.rate('kick', 14 + s.momentum * 20, dt); n--;) fx.burst(tx, ty, tz, 1, 1, { dy: .4 });
       (this.actor.hands || []).forEach((h, i) => { const down = Math.sin(s.stroke + i * Math.PI) < 0; if (down && !this.dipped?.[i]) { fx.burst(h[0], s.y + .05, h[2], 7, 1.1, { dy: .7, set: { size: .04 + R() * .05, life: .3 + R() * .3 } }); } (this.dipped ||= [])[i] = down; }); } // each hand going in
+    if (s.covered && Math.abs(s.draw) > .05) { const up = s.draw > 0, k = Math.min(1, Math.abs(s.draw) / .25); if (R() < dt * 70 * k) fx.add({ x: s.x - 1 + R() * 3.5, y: s.y + (up ? .1 : 1.5) + R() * .5, z: s.z - .25 + R() * .5, vx: 3 + R() * 3, vy: up ? 2.2 + 2 * k + R() : -2.5 - 2 * k - R(), size: .04 + R() * .05, life: .45, g: up ? 1 : 5, bias: 3 }); } // which way the tube is pulling: water running up the wall, or raining off the ceiling
     if (s.covered && R() < dt * 26) fx.add({ x: s.x - 2 + R() * 5, y: s.y + .5 + R() * 1.6, z: s.z + R() * .8, vx: 2 + R() * 4, vy: -R(), size: .03 + R() * .06, life: .5, g: 3, bias: 3 });
     this.lens = Math.max(0, (this.lens || 0) - dt * .55); this.sprayK = Math.max(0, (this.sprayK || 0) - dt * 9); this.flash = Math.max(0, this.flash - dt * 1.4); fx.emitWave(w, s.x, dt, this.r.tall); fx.update(dt, w);
   }

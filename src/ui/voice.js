@@ -18,6 +18,7 @@ const TIPS = [
   ['pump', 'Tap to pump for speed', 'Space to pump for speed', s => calm(s) && s.rideTime > 5 && s.speed < 8.5 && !(s.driveT > 0), 2],
   ['tube2', 'Hold still, let it cover you', 'Hold shift and let it cover you', (s, w, g) => s.riding && !s.covered && g.next === 'barrel', 2],
   ['inside', 'Stay in the middle...', 0, s => s.covered && s.tubeTime > .5 && s.edge.k < .1, 2],
+  ['out', 'Tap to pump for daylight!', 'Space to pump for daylight!', s => s.covered && s.tubeTime > 1.8 && s.edge.k < .1 && !(s.driveT > 0), 3],
   ['ramp', 'Ramp coming, hit the lip!', 0, (s, w, g) => calm(s) && g.next === 'ramp', 2],
   ['fat', 'Slow water, turn back to the foam', 0, (s, w, g) => calm(s) && g.here === 'fat' && s.age < -.8, 2],
   ['foam', 'Broken bit, go up and over it', 0, (s, w, g) => calm(s) && g.next === 'foam', 2],

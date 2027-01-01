@@ -1,6 +1,6 @@
 // Surfer state machine and movement. No rendering, no DOM: tests drive it directly.
 // While riding, position is x along the wave and f, the fraction of the way up the face (0 trough, 1 under the lip).
-import { clamp, lerp, smooth, damp, wrap } from '../config.js';
+import { clamp, lerp, smooth, damp, wrap, noise1 } from '../config.js';
 import { how } from './fall.js';
 import { Goal } from './goal.js'; import { Flow } from './flow.js';
 import { R_TIP, R_CREST } from '../wave/profile.js';
@@ -107,11 +107,11 @@ export class Surfer {
     const bw = this.weight, wk = this.cfg.ride.weight; const falling = this.first > .5 && this.heading < -.2; bw.step(dt, this, inp, falling); if (bw.under && falling) return this.wipe('NOSE DIVE');
     // steering: the stick points where the board should go; let go and the surfer trims by themselves
     const mag = Math.hypot(inp.x, inp.y); let want, auto = mag < .22;
-    if (auto) want = clamp(((this.covered ? .36 : .5) - this.f) * 2.6, -.6, .55); else want = Math.atan2(inp.y, inp.x);
+    if (auto) want = clamp(((this.covered ? .36 : .5) - this.f) * (this.covered ? lerp(2.6, .7, Math.min(1, this.cfg.ride.tube)) : 2.6), -.6, .55); else want = Math.atan2(inp.y, inp.x);
     // The first bottom turn: ride the drop down to the trough, then lean into one long arc out of it. The stick can call it early; it still starts as a lean, not a spin.
     const first = this.first > 0; if (first) { this.firstT += dt; if (this.f < .4 || !auto && this.firstT > .2 || c.age > .25 || this.firstT > 1.1) this.first = Math.min(this.first, .99); if (this.first < 1) this.first -= dt / 1.1; if (this.first === 1) want = Math.min(-.62 - (bw.on ? .3 * wk * Math.max(0, -inp.y) : 0), this.heading); else if (auto || inp.y > -.3 && this.f < .42) want = Math.max(auto ? .42 : want, .42); } // and it lifts you back up to mid-face
     if (soup) { want = clamp(want, -.7, .9) + .4 * (1 - this.soup.grip) * Math.sin(w.t * 9); auto = false; } else if (surge) { want = clamp(want, -.3, .35); auto = false; } // bucking about; then straight for daylight
-    if (this.covered && !auto && !(this.warned && inp.y > .35)) want = clamp(want + (this.cfg.ride.tube && Math.abs(inp.y) < .3 && inp.x > .3 ? clamp((.42 - this.f) * 2, -.5, .5) : 0), -.8, .8); // pointing down the line finds the middle again. As it shuts down you can punch out through the back
+    if (this.covered && !auto && !(this.warned && inp.y > .35)) want = clamp(want + (this.cfg.ride.tube && Math.abs(inp.y) < .3 && inp.x > .3 ? clamp((.42 - this.f) * .5, -.5, .5) : 0), -.8, .8); // pointing down the line only helps a little: holding the middle is up to them. As it shuts down you can punch out through the back
     // hold PUMP and the legs load up like a spring; let go at the lip and it all comes out through the fins
     const Pw = this.cfg.ride.power; if (inp.aP && Pw) this.loading = true; if (!Pw || this.covered || this.nose > .4) { this.loading = false; this.load = 0; }
     if (this.window) { this.late = .22; this.lateF = this.f; } else this.late = Math.max(0, (this.late || 0) - dt); // thumbs are a moment behind eyes
@@ -138,9 +138,9 @@ export class Surfer {
     if (inp.aP && this.pump <= 0) { this.pump = .34; this.driveT = .75; const good = sinS * (this.covered ? .8 : 1); this.speed += (.5 + 1.0 * good) * K.speed * (F.pump || 1) * (this.speed > 11 * K.speed ? .25 : 1); if (this.fade > 0) { this.fade = Math.max(0, this.fade - .3 * this.puff); this.puff *= .93; } this.emit('pump', { good }); }
     if (this.flow.v) acc += this.flow.v * 1.15 * this.flow.on * smooth(-3.4, -1.6, c.age) * Math.max(0, along); // in the zone the board just goes
     this.hand = damp(this.hand, this.covered && inp.b && this.cfg.ride.tube ? 1 : 0, 8, dt);
-    if (this.covered) acc += (Math.min(9, w.peelAt(this.x)) * (this.driveT > 0 ? 1.24 : inp.x > .5 ? .99 : this.cfg.ride.tube ? lerp(.83, .86 - .1 * closeA, Math.min(1, this.cfg.ride.tube)) : .83) + (inp.b ? -2.2 : 0) - this.speed) * 2.6;        // the tube carries you if you hold a line
+    if (this.covered) acc += (Math.min(9, w.peelAt(this.x)) * (this.driveT > 0 ? 1.24 : inp.x > .5 ? (this.cfg.ride.tube ? .95 : .99) : this.cfg.ride.tube ? lerp(.83, .86 - .1 * closeA, Math.min(1, this.cfg.ride.tube)) : .83) + (inp.b ? -2.2 : 0) - this.speed) * 2.6;        // the tube carries you if you hold a line
     { const pl = Math.min(w.cfg.wave.peelSpeed * 1.3, w.peelAt(this.x)); if (soup) acc = (pl * (.78 + .26 * this.soup.grip) / Math.max(.5, along) - this.speed) * 3; else if (surge) acc = Math.max(acc, (Math.min(14.5, pl * 1.95) - this.speed) * 5); } // dragged back while it has you, fired out when you win
-    this.speed = Math.max(this.covered && this.cfg.ride.tube ? 2.2 : .4, this.speed + acc * dt); /* the tube never lets you stop: hang back and you slide into the foam ball */ this.x += along * this.speed * dt; this.f += up * this.speed * dt / c.L * (this.covered && this.cfg.ride.tube && up > 0 && !this.leaveUp ? lerp(1, .5, smooth(.56, .72, this.f)) : 1); /* the wall overhangs up there: slow going, time to think again */
+    this.speed = Math.max(this.covered && this.cfg.ride.tube ? 2.2 : .4, this.speed + acc * dt); /* the tube never lets you stop: hang back and you slide into the foam ball */ this.x += along * this.speed * dt; this.f += up * this.speed * dt / c.L * (this.covered && this.cfg.ride.tube && up > 0 && !this.leaveUp ? lerp(1, .5, smooth(.56, .72, this.f)) : 1); /* the wall overhangs up there: slow going, time to think again */ if (this.covered && !this.leaveUp) this.f += this.draw * dt;
     if (this.f < .1) { this.f = .1; if (up < 0) { this.heading = wrap(this.heading + wrap((along >= 0 ? 0 : Math.PI) - this.heading) * (1 - Math.exp(-9 * dt))); /* the short way round */ this.speed *= Math.exp(-.35 * dt); } }
     if (!this.warned && w.end - this.x < Math.max(34, this.speed * 3.8)) { this.warned = true; this.emit('closeout'); }
     // the lip
@@ -171,7 +171,7 @@ export class Surfer {
     this.low = this.speed < 1.6 ? this.low + dt : 0;
     if (this.low > .9) return c.age < -1.5 ? this.runOut() : this.wipe('RAN OUT OF SPEED');
     if (c.age < -6.5 || c.H < 1.2) return this.runOut();
-    this.balance = Math.min(1, this.balance + .38 * dt); if (this.balance <= 0) return this.wipe(this.covered && this.edge.k > .1 ? this.edge.cause : 'LOST BALANCE');
+    this.balance = Math.min(1, this.balance + (this.covered && this.cfg.ride.tube ? .2 : .38) * dt); if (this.balance <= 0) return this.wipe(this.covered && this.edge.k > .1 ? this.edge.cause : 'LOST BALANCE');
     // presentation state
     const w2 = Math.abs(this.omega); let s = S.RIDE;
     if (this.covered) s = S.BARREL; else if (this.pump > .05) s = S.PUMP; else if (w2 > 1.2) s = along < -.1 ? S.CUTBACK : this.f < .34 && this.omega > 0 ? S.BOTTOM : this.f > .66 && this.omega < 0 ? S.TOP : w2 < 2.4 ? S.CARVE : S.TURN;
@@ -211,20 +211,23 @@ export class Surfer {
   hitCost(k, age) { return this.cfg.ride.risk * k * lerp(.34, .72, smooth(-1.4, -.1, age)) * lerp(1.2, .8, this.cfg.surfer.forgiving); }
   get rash() { return this.f > .6 && this.hitCost(this.load, this.age) * 1.1 >= this.balance - .04; } // letting go now would throw you
   greedy(k, c) { if (!this.cfg.ride.risk) return false; this.balance -= this.hitCost(k, c.age); if (this.balance > 0) return false; this.wipe('TOO GREEDY! THROWN BY THE LIP'); return true; }
+  // The tube is never still: the face sucks you up toward the lip, then the ceiling presses you down toward the trough, in slow swings you can feel coming.
+  // Harder the longer you stay and the deeper you sit. A hand in the wall steadies you, at the price of sliding back
+  get draw() { const T = this.cfg.ride.tube, t = this.tubeTime; if (!T || !this.covered || this.passed) return 0; return T * .21 * (this.wave.kind.tube || 1) * clamp(noise1(t * .62 + Math.abs(this.wave.seed) * 31 + this.stats.barrels * 7.7) * 1.7, -1, 1) * smooth(.1, .8, t) * (1 + .45 * smooth(1, 8, t) + .35 * this.depth) * (1 - .5 * this.hand); }
   get depth() { const e = this.wave.prof.closeAge; return smooth(.45, e + .1, this.age); } // 0 at the mouth of the tube, 1 with the foam ball at your heels
   inTube(dt, c, closeA) { // the deeper you sit the more it pays, the tighter the line, and every so often the tube breathes out
     const T = this.cfg.ride.tube; if (!T) return; const deep = this.depth; if (!this.tubeTime) { this.deep = this.deepT = this.sweetT = this.inT = 0; this.spit = { t: 2 + (Math.abs(this.wave.seed) * 7.3 + this.stats.barrels) % 1 * 1.2 }; }
     this.deep = (this.deep || 0) + (deep + .25 * this.hand) * dt; this.balance += this.hand * .3 * dt; // fingers in the wall steady you
     const E = this.edge; this.inT = this.outT ? 0 : (this.inT || 0) + dt; const on = Math.min(1, this.inT * 2.5); if (E.k < .1) this.sweetT += dt; if (E.which === 'deep') this.deepT += dt; // a moment to settle in before any of it bites
     if (E.which === 'high' && this.f > .9 && this.inT > .45) return this.wipe(E.cause);
-    this.balance -= T * on * E.k * { high: 1.75, low: 1.35, deep: this.driveT > 0 ? .5 : 1.6 }[E.which || 'low'] * lerp(1.25, .85, this.cfg.surfer.forgiving) * dt; // pumping for daylight is the way out of the deep end
+    this.balance -= T * on * E.k * { high: 1.95, low: 1.7, deep: this.driveT > 0 ? .5 : 1.8 }[E.which || 'low'] * lerp(1.25, .85, this.cfg.surfer.forgiving) * dt; // pumping for daylight is the way out of the deep end
     const p = this.spit; p.t -= dt; if (!p.warned && p.t < 1.5) { p.warned = true; this.emit('spitWarn'); }
     if (p.t <= 0) { const out = deep < .5; this.emit('spit', { out }); if (out) { this.speed += 2.5; this.score('spat', .7 + .3 * T); } else this.balance = Math.max(.12, this.balance - .35 * T); p.t = 3.6; p.warned = false; }
   }
   // Inside there is one place to sit: mid-face, clear of the foam ball. k: how far out of it they are, 0 in the sweet spot, 1 about to pay for it
   get edge() {
     const T = this.cfg.ride.tube; if (!T || !this.covered) return { k: 0, which: '', cause: '' };
-    const high = this.leaveUp ? 0 : smooth(.57, .8, this.f), low = smooth(.25, .12, this.f), deep = smooth(.6, .95, this.depth), k = Math.max(high, low, deep);
+    const q = .05 * Math.min(1, T) * smooth(2, 8, this.tubeTime), high = this.leaveUp ? 0 : smooth(.55 - q, .74 - q, this.f), low = smooth(.29 + q, .15 + q, this.f), deep = smooth(.52, .88, this.depth) /* and it closes in around you the longer you stay */, k = Math.max(high, low, deep);
     return k <= 0 ? { k: 0, which: '', cause: '' } : k === high ? { k, which: 'high', cause: 'TOO HIGH! OVER THE FALLS' } : k === deep ? { k, which: 'deep', cause: this.warned ? 'SWALLOWED AS IT CLOSED OUT' : 'TOO DEEP! SWALLOWED BY THE BARREL' } : { k, which: 'low', cause: 'TOO LOW! LIP ON THE HEAD' };
   }
   from(y, z, T) { this.drop = { y: this.y - y, z: this.z - z, t: 0, T }; } // about to be placed at y,z: glide there instead
