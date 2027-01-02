@@ -11,6 +11,10 @@ export const SONGS = {
   mellow:   { bpm: 70, key: 3,  beat: 'brush', a: ['I', 'IV', 'I6', 'IV'],    b: ['ii', 'iii', 'IV', 'V'] },
   closeout: { bpm: 90, key: 2,  beat: 'bossa', a: ['ii', 'V', 'iii', 'vi'],   b: ['IV', 'iv', 'I6', 'I'] },
   point:    { bpm: 76, key: 8,  beat: 'brush', a: ['IV', 'iii', 'ii', 'I'],   b: ['vi', 'V', 'IV', 'iv'] },
+  beach:    { bpm: 86, key: 4,  beat: 'swing', a: ['I', 'IV', 'ii', 'V'],     b: ['vi', 'iii', 'IV', 'V'] },
+  shore:    { bpm: 92, key: 9,  beat: 'bossa', a: ['vi', 'V', 'IV', 'III'],   b: ['ii', 'V', 'I', 'bVII'] },
+  double:   { bpm: 80, key: 6,  beat: 'lofi',  a: ['ii', 'vi', 'IV', 'V'],    b: ['iv', 'I', 'iii', 'III'] },
+  surge:    { bpm: 72, key: 11, beat: 'brush', a: ['vi', 'IV', 'I', 'iii'],   b: ['IV', 'iv', 'I6', 'V'] },
   slab:     { bpm: 74, key: 1,  beat: 'lofi',  a: ['vi', 'ii', 'III', 'vi'],  b: ['IV', 'bVII', 'I', 'III'] },
 };
 const BEATS = { // sixteen steps: kick, snare (or rim), hat. A digit is how hard

@@ -11,12 +11,12 @@ export class Soup {
     const s = this.s, k = s.cfg.ride.foam, segs = s.wave.segs.length; if (!k) { if (this.on || this.surge) this.off(); return false; }
     this.beat += dt; if (this.surge > 0) { this.surge = c.age < .6 ? 0 : Math.max(0, this.surge - dt); if (!this.surge) this.wet = dt; /* still in it: it gets hold of you again, it does not just finish you off */ return false; }
     const deep = c.hollow <= .45 && c.age > (segs ? 1.25 : .9);
-    if (!this.on) { this.wet = deep ? this.wet + dt : 0; if (this.wet < .12) return false; this.on = true; this.t = 0; this.grip = START; s.load = s.whip = 0; s.loading = false; s.emit('soup'); }
+    if (!this.on) { this.wet = deep ? this.wet + dt : 0; if (this.wet < .12) return false; this.on = true; this.t = 0; this.grip = START; s.load = s.whip = 0; s.loading = false; s.emit('soup'); const b = s.combo.bank(); if (b) s.emit('bank', { pts: b }); } // the run of tricks ends here
     else if (c.age < (segs ? 1.05 : .75)) { this.free(); return false; } // the curl came back to you by itself
     this.t += dt; if (inp.aP && this.beat > .05) { this.beat = 0; this.grip += TAP; s.pump = .3; s.emit('soupTap', { v: Math.min(1, this.grip) }); }
     if (this.t > BREATH) this.grip -= dt * this.pull(c);
     s.balance = Math.min(s.balance, .3 + .6 * clamp(this.grip, 0, 1)); // it shows in how they stand
-    if (this.grip >= 1) { this.n++; s.score('broke', clamp(1.5 - this.t * .2, .7, 1.4)); s.emit('soupOut'); const done = s.warned; this.free(); if (done) s.exit(true); else this.surge = 1.9; return false; }
+    if (this.grip >= 1) { this.n++; if (this.n < 4) s.score('broke', clamp(1.5 - this.t * .2, .7, 1.4) * Math.pow(.5, this.n - 1)); /* an escape, not a way to make a living */ s.emit('soupOut'); const done = s.warned; this.free(); if (done) s.exit(true); else this.surge = 1.9; return false; }
     if (this.grip <= 0) { s.wipe('DRAGGED UNDER BY THE FOAM'); return false; }
     return true;
   }

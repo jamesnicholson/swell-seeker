@@ -17,6 +17,9 @@ const TIPS = [
   ['nose2', 'Hold still to walk to the nose!', 'Hold shift and walk to the front!', (s, w) => calm(s) && w.kind.nose && s.rideTime > 5, 2],
   ['pump', 'Tap to pump for speed', 'Space to pump for speed', s => calm(s) && s.rideTime > 5 && s.speed < 8.5 && !(s.driveT > 0), 2],
   ['tube2', 'Hold still, let it cover you', 'Hold shift and let it cover you', (s, w, g) => s.riding && !s.covered && g.next === 'barrel', 2],
+  ['side', 'Left or right? Pick a side!', 0, (s, w) => s.mode === 'water' && !s.passed && s.z > 20 && !!w.kind.split, 2],
+  ['jack', 'It jumps up here, get ready!', 0, (s, w, g) => calm(s) && g.next === 'double', 2],
+  ['surge', 'Pump as it lifts you!', 0, (s, w) => calm(s) && w.rise > .3 && s.rideTime > 3, 2],
   ['inside', 'Stay in the middle...', 0, s => s.covered && s.tubeTime > .5 && s.edge.k < .1, 2],
   ['out', 'Tap to pump for daylight!', 'Space to pump for daylight!', s => s.covered && s.tubeTime > 1.8 && s.edge.k < .1 && !(s.driveT > 0), 3],
   ['ollie', 'Pull up, let go at the lip!', 0, s => calm(s) && s.rideTime > 3 && s.speed > 6 && s.f < .6, 3],
@@ -24,8 +27,8 @@ const TIPS = [
   ['fat', 'Slow water, turn back to the foam', 0, (s, w, g) => calm(s) && g.here === 'fat' && s.age < -.8, 2],
   ['foam', 'Broken bit, go up and over it', 0, (s, w, g) => calm(s) && g.next === 'foam', 2],
   ['lip2', 'Tap, then hold. Let go at the lip', 'Hold space, let go at the lip', s => calm(s) && s.rideTime > 9, 2],
-  ['air', 'Swipe to spin, tap to grab', 'Arrows to spin, shift to grab', s => s.mode === 'air' && s.t > .12 && s.left > .9, 2],
-  ['bail', 'Tap twice to bail out', 'Space to bail out', s => s.mode === 'air' && s.t > .12 && s.left > 1.2 && !!s.cfg.ride.risk, 1],
+  ['air', 'In the air: swipe to spin, tap to grab', 'In the air: arrows to spin, shift to grab', s => s.mode === 'water' && !s.passed && s.z > 20 && s.stats.airs > 0, 2], // up there is no time to read: told between waves
+  ['bail', 'In the air: tap twice to bail out', 'In the air: space to bail out', s => s.mode === 'water' && !s.passed && s.z > 20 && s.stats.airs > 3 && !!s.cfg.ride.risk, 1],
 ];
 const SURE = { uhoh: .15, wobble: .15, losing: .15, over: .1 }; // seconds it has to stay true before it is worth saying
 export class Voice {
@@ -44,7 +47,7 @@ export class Voice {
     if (s.covered && s.cfg.ride.tube && s.edge.k > .22) return s.warned ? L('over', 'Up and over!', DANGER, null, 'good') : L(s.edge.which, { high: 'Too high!', low: 'Too low!', deep: 'Too deep, pump!' }[s.edge.which], DANGER, null, 'bad');
     if (s.riding && s.warned && !s.leaving && (this.warn < 2.6 || w.end - s.x < 12 && this.warn % 4 < 2)) return L('over', g.finish ? 'Hit the lip and fly!' : 'Up and over!', CUE, null, 'good');
     if (s.riding && s.nose > .7 && s.balance < .45) return L('back', 'Steer to step back!', CUE, null, 'bad');
-    const m = mood(s); if (m && m.k === 'bad') return L('uhoh', 'Uh oh!', DANGER, null, 'bad'); if (m && m.near) return L('woo', this.cheer(s), TIP, null, 'good');
+    const m = mood(s); if (m && m.k === 'bad') return L('uhoh', 'Uh oh!', DANGER, null, 'bad'); // the cheer waits until it is landed
     if (s.riding && !s.leaving && s.fade > .3) return L('losing', 'Losing it, turn back!', CUE, Math.max(0, 1 - s.fade), 'bad');
     if (s.riding && !s.leaving && s.balance < .4) return L('wobble', 'Whoa!', CUE, null, 'bad');
     return null;
@@ -56,7 +59,7 @@ export class Voice {
     this.warn = s.riding && s.warned ? (this.warn || 0) + dt : 0; let want = this.live(s, w, g, touch); const n = this.now; if (want?.id !== this.due) { this.due = want?.id; this.dueT = 0; } else this.dueT += dt; if (want && this.dueT < (SURE[want.id] || 0) && !(n && n.live && n.id === want.id)) want = null;
     if (this.soon) { if (want && want.p >= CUE) this.soon = null; else if ((this.soon.wait -= dt) <= 0) { const q = this.soon; this.soon = null; this.say(q.text, CHEER, q.o); } }
     /* up and over: said when it is called, and again when it is nearly on you */ if (n) n.age += dt; if (this.next && (this.next.wait += dt) > 4) this.next = null; const was = n; // too late to matter
-    if (want) { if (n && n.live && n.id === want.id) Object.assign(n, want, { gone: 0 }); else if (!n || want.p > n.p || (n.live ? n.age > .45 || n.gone && want.p === n.p : n.age > n.hold)) this.now = { ...want, live: true, age: 0, gone: 0, hold: .5 }; }
+    if (want) { if (n && n.live && n.id === want.id) Object.assign(n, want, { gone: 0 }); else if (!n || want.p > n.p || (n.live ? n.age > .6 || n.gone && want.p === n.p : n.age > n.hold)) this.now = { ...want, live: true, age: 0, gone: 0, hold: .5 }; }
     else if (n && n.live) { n.gone = (n.gone || 0) + dt; if (n.age > .6 && n.gone > .25) this.now = null; }
     if (this.now && !this.now.live && (this.now.age > this.now.hold || this.now.p === TIP && this.now.age > 1.2 && this.now.mode !== where(s))) this.now = null; // read, or no longer the moment for it
     if (was && was.p === TIP && !was.live && this.now !== was && was.age < 1.4) { this.taught[was.id] = Math.max(0, (this.taught[was.id] || 0) - 1); this.fresh = true; } // cut off before it could be read: that does not count
@@ -69,6 +72,6 @@ export class Voice {
     if (e.type === 'ride') this.last = e.pts; if (e.type === 'exit') { this.clear(); this.say((e.clean ? 'Nice one! ' : e.how === 'pop' ? 'Popped off! ' : 'That\'s the end of it. ') + pts(this.last), CHEER, { col: e.clean ? 'good' : '' }); }
     if (e.type === 'pop') this.say({ perfect: 'Perfect!', good: 'Good drop!', early: 'A bit early!', late: 'A bit late!', slow: 'Bit slow!' }[e.q], CHEER, { hold: 1.3, col: e.q === 'perfect' ? 'good' : '' });
     if (e.type === 'miss') this.say(/SHOULDER/.test(e.why) ? 'Too far out, sit by the buoy' : 'Needed to paddle harder!', CHEER); if (e.type === 'letGo') { this.clear(); this.say('Not this one...', CHEER); }
-    if (e.type === 'barrelOut') this.say(e.far ? 'Back from the deep!' : e.t > 1 ? e.t.toFixed(1) + ' seconds in there!' : 'In and out!', CHEER, { col: 'good' }); if (e.type === 'soupOut') this.cheerSoon('Phew, free!', { hold: 1.3, col: 'good' }); if (e.type === 'land' && s.riding) e.q < .4 ? this.cheerSoon('Just hung on!', { hold: 1.4 }) : this.cheerSoon(this.cheer(s), { hold: 1.2, col: 'good', id: 'woo' });
+    if (e.type === 'barrelOut') this.say(e.far ? 'Back from the deep!' : e.t > 1 ? e.t.toFixed(1) + ' seconds in there!' : 'In and out!', CHEER, { col: 'good' }); if (e.type === 'soupOut') this.cheerSoon('Phew, free!', { hold: 1.3, col: 'good' }); if (e.type === 'land' && s.riding && !e.hop) e.q < .4 ? this.cheerSoon('Just hung on!', { hold: 1.4 }) : this.cheerSoon(this.cheer(s), { hold: 1.2, col: 'good', id: 'woo' });
   }
 }

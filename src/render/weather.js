@@ -12,7 +12,7 @@ export const SKIES = {
   mist:     sky('Mist', { cover: .1, sun: .5, tint: [.96, .97, 1], haze: 1, wind: 0 }),
 };
 // What each place gets, in order: the weather only ever steps to the one beside it. The one with a star is where it starts
-const CLIMATE = Object.fromEntries(Object.entries({ gold: 'clear fair* cloudy shower', storm: 'cloudy overcast* storm shower', lagoon: 'clear* fair cloudy', grey: 'mist overcast* shower overcast cloudy', violet: 'mist fair* cloudy', haze: 'mist clear* fair', jade: 'mist fair* cloudy shower', reef: 'clear* fair cloudy shower' })
+const CLIMATE = Object.fromEntries(Object.entries({ gold: 'clear fair* cloudy shower', storm: 'cloudy overcast* storm shower', lagoon: 'clear* fair cloudy', grey: 'mist overcast* shower overcast cloudy', violet: 'mist fair* cloudy', haze: 'mist clear* fair', jade: 'mist fair* cloudy shower', sand: 'clear fair* cloudy', shore: 'clear* fair cloudy mist', deep: 'fair* cloudy overcast shower', rock: 'mist fair cloudy* overcast', reef: 'clear* fair cloudy shower' })
   .map(([k, v]) => { const l = v.split(' '); return [k, { list: l.map(s => s.replace('*', '')), home: l.findIndex(s => s.endsWith('*')) }]; }));
 export const homeSky = place => SKIES[(CLIMATE[place] || CLIMATE.gold).list[(CLIMATE[place] || CLIMATE.gold).home]];
 const HOLD = [28, 60]; // seconds a sky stays before it moves on

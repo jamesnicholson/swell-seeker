@@ -4,7 +4,7 @@ import { text, write, wide } from './font.js'; import { S } from '../surfer/surf
 import { Voice } from './voice.js';
 const CREAM = '#fff4da', GOLD = '#ffd27a', TEAL = '#74dfd6', CORAL = '#ff8a66', EDGE = '#2b2340', BROWN = '#5d3d33', PAPER = { '': ['#fff4da', '#9be3d6'], good: ['#ffe7a3', '#ffc85c'], bad: ['#ffd9c2', '#ff9c7d'] }, WOOD = ['#b9794b', '#8e5636', '#d79a66'];
 const KEY = 'swellseeker.taught', low = t => t.charAt(0) + t.slice(1).toLowerCase(), num = v => Math.round(v).toLocaleString('en-US');
-const ICONS = { ramp: ['...#...', '..###..', '.#.#.#.', '...#...', '...#...', '...#...', '.#####.'], barrel: ['.#####.', '#.....#', '#..##.#', '#.#.#.#', '#.#...#', '..###..', '#######'], fat: ['..#....', '.##....', '#######', '.##...#', '..#...#', '......#', '...###.'], foam: ['..###..', '.#...#.', '#.....#', '#.....#', '..#.#..', '.#####.', '#######'] };
+const ICONS = { double: ['...#...', '..###..', '.#.#.#.', '...#...', '..###..', '.#.#.#.', '...#...'], ramp: ['...#...', '..###..', '.#.#.#.', '...#...', '...#...', '...#...', '.#####.'], barrel: ['.#####.', '#.....#', '#..##.#', '#.#.#.#', '#.#...#', '..###..', '#######'], fat: ['..#....', '.##....', '#######', '.##...#', '..#...#', '......#', '...###.'], foam: ['..###..', '.#...#.', '#.....#', '#.....#', '..#.#..', '.#####.', '#######'] };
 export class Hud {
   constructor(canvas) { this.c = canvas.getContext('2d'); this.canvas = canvas; this.shown = 0; this.toast = null; this.starT = 0; this.named = 9; this.low = 0; let k = {}; try { k = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {} this.tips = !k.off; this.voice = new Voice(k); }
   keep() { try { localStorage.setItem(KEY, JSON.stringify({ ...this.voice.taught, off: this.tips ? undefined : 1 })); } catch {} }

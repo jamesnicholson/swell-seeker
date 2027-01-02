@@ -47,6 +47,7 @@ export const SCHEMA = {
 };
 // Kinds of wave. Slider values are laid over the defaults; the rest is what makes each one its own place to surf:
 // plan: the sections it is built from, in order (see SECTIONS). feel: multipliers on how the board rides. look: light and water (render/looks.js)
+// split: it peels both ways from the peak. chase: a second swell runs close behind. surge: the whole wave swells and sinks. slam: extra weight in a wipeout
 // board: what they ride. cam: how it is framed. goal: what to chase on it, with three stars. tip: the one thing to know
 export const WAVES = {
   classic:  { name: 'Classic',        note: 'The all-rounder: turns, barrels and airs.', tip: 'DO A BIT OF EVERYTHING', look: 'gold',
@@ -72,12 +73,25 @@ export const WAVES = {
   slab:     { name: 'Barrel reef',    note: 'The sea drops away and it throws from the first second. Get in and stay in.', tip: 'STALL TO GET IN, POINT DOWN THE LINE TO STAY', look: 'reef',
     height: 4.8, speed: 8.5, peelSpeed: 6.6, period: 6, intensity: 1, barrelSize: 1.35, barrelTime: 3, steepness: 1.4, curvature: 1.7, consistency: .95, length: 130, plan: ['barrel'], dredge: .11, hollow: 1,
     board: { l: 1.08, w: .9, a: 'pink', b: 'navy' }, cam: { d: .92, yaw: .10, y: -.1 }, sound: 1.4, goal: { key: 'tube', label: 'TUBE TIME', unit: 'S', steps: [3.5, 6, 9] } },
+  beach:    { name: 'Beach break',    note: 'A-frames over a sandbar: the peak splits and peels both ways. Sit on the side you want to ride.', tip: 'LEFT OR RIGHT? PICK A SIDE', look: 'sand',
+    height: 3.3, speed: 7.2, peelSpeed: 6, period: 2.5, consistency: .6, steepness: 1.15, length: 105, split: true, plan: ['wall', 'ramp', 'barrel'], feel: { turn: 1.18, pump: 1.2 },
+    board: { l: .92, w: 1.04, a: 'teal', b: 'gold' }, cam: { d: 1.08 }, sound: .8, goal: { key: 'turns', label: 'BIG TURNS', steps: [2, 5, 9] } },
+  shore:    { name: 'Shore dump',     note: 'It heaves straight onto the sand. Race a short, fast barrel and get out before it lands on you.', tip: 'RACE IT, THEN GET OUT OVER THE TOP', look: 'shore',
+    height: 3, speed: 7.6, peelSpeed: 7.4, period: 1.5, intensity: 1, barrelSize: 1.1, barrelTime: 1.1, steepness: 1.5, curvature: 1.4, consistency: .6, length: 88, plan: ['barrel'], dredge: .13, hollow: 1, tube: 1.25, slam: .3, feel: { turn: 1.15, pump: 1.25 },
+    board: { l: .84, w: 1.1, a: 'pink', b: 'gold' }, cam: { d: 1.06, y: -.1 }, sound: 1.3, goal: { key: 'tube', label: 'TUBE TIME', unit: 'S', steps: [1.5, 4, 7] } },
+  double:   { name: 'Double-up',      note: 'A second swell catches the first. Where they meet, the wall jumps up and throws.', tip: 'BE READY WHEN IT JUMPS UP', look: 'deep',
+    height: 3.4, speed: 8, peelSpeed: 6.4, period: 5, consistency: .85, steepness: 1.1, curvature: 1.2, barrelTime: 2, length: 210, chase: true, plan: ['wall', 'double', 'wall', 'double'], feel: { pump: 1.1 },
+    board: { l: 1.04, w: .94, a: 'navy', b: 'coral' }, cam: { d: .98 }, sound: 1.2, goal: { key: 'jack', label: 'DOUBLE-UPS MADE', steps: [1, 2, 3] } },
+  surge:    { name: 'Surge',          note: 'Deep water heaving at the rocks. It hardly breaks, it breathes: pump as it lifts you, glide as it drops.', tip: 'PUMP AS IT LIFTS YOU', look: 'rock',
+    height: 4.6, speed: 7.8, peelSpeed: 5.6, period: 5, barrels: 0, intensity: .2, steepness: .85, curvature: .5, consistency: .9, whitewater: .6, length: 250, surge: 1, runout: 1.3, plan: ['wall', 'wall', 'fat'], feel: { turn: .9, pump: .75, drag: 1.15 },
+    board: { l: 1.2, w: 1, a: 'coral', b: 'teal' }, cam: { d: 1.02, yaw: -.06 }, sound: 1.2, goal: { key: 'len', label: 'RIDE LENGTH', unit: 'M', steps: [70, 130, 200] } },
   mixed:    { name: 'Mixed set',      note: 'A different kind of wave every time.' },
 };
 // What a stretch of wave can be. peel: how fast it runs, high: height, hollow: 0 crumbles, 1 throws. ahead/now: how the game calls it
 export const SECTIONS = {
   wall:   { len: 26, peel: 1.05, high: 1,    hollow: 0 },
   barrel: { len: 34, peel: 1,    high: 1.04, hollow: 1, ahead: 'BARREL',  now: 'BARREL! STALL, THEN POINT DOWN THE LINE' },
+  double: { len: 30, peel: 1.02, high: 1.55, hollow: 1, melt: 6, ahead: 'DOUBLE-UP', now: 'IT JUMPS UP! STALL, THEN POINT DOWN THE LINE' },
   fat:    { len: 26, peel: .72, high: .8,   hollow: 0, ahead: 'SLOW',    now: 'SLOW WATER! CUT BACK TO THE FOAM' },
   ramp:   { len: 16, peel: .95,  high: 1.14, hollow: 0, ahead: 'RAMP',    now: 'RAMP! HIT THE LIP' },
   foam:   { len: 14, peel: 1,    high: .92,  hollow: 0, ahead: 'SECTION', now: 'SECTION! GO UP AND OVER' },

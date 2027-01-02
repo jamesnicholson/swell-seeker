@@ -20,13 +20,15 @@ export class Wave {
     this.peak = nearX + (this.count === 1 ? -4 : lerp(-9, 6, this.rand()));
     this.size = 1 + (this.rand() - .5) * .3 * (1 - p.consistency);
     this.end = this.peak + p.length * lerp(.8, 1.1, this.rand());
-    this.segs = []; const plan = this.kind.plan; if (plan) for (let x = this.peak + 18, i = 0; x < this.end - 34; i++) { const type = plan[i % plan.length], x1 = x + SECTIONS[type].len * lerp(.85, 1.15, this.rand()); this.segs.push({ type, x0: x, x1, made: false }); x = x1; }
+    this.segs = []; const plan = this.kind.plan; if (plan) for (let x = this.peak + 18, i = 0; x < this.end - 34; i++) { const type = plan[i % plan.length], x1 = x + SECTIONS[type].len * lerp(.85, 1.15, this.rand()); this.segs.push({ type, x0: x, x1, made: false, melt: SECTIONS[plan[(i + plan.length - 1) % plan.length]].melt }); x = x1; } // melt: how long it takes to turn into this one
     this.startT = lead / p.speed; this.configure();
   }
   rate(k) { this.worth = k; this.size *= 1 + (k - 1) * (this.kind.setK ?? 1); } // where it stands in its set
   get kind() { return WAVES[this.cfg.now] || WAVES.classic; }
   segAt(x) { return this.segs.find(s => x >= s.x0 && x < s.x1); }
-  blend(x, key, v) { for (const s of this.segs) { if (x < s.x0 - 3) break; v = lerp(v, SECTIONS[s.type][key], smooth(s.x0 - 3, s.x0 + 3, x)); } return v; } // one section melts into the next
+  blend(x, key, v) { for (const s of this.segs) { if (x < s.x0 - 6) break; const m = Math.max(SECTIONS[s.type].melt || 3, s.melt || 3); v = lerp(v, SECTIONS[s.type][key], smooth(s.x0 - m, s.x0 + m, x)); } return v; } // one section melts into the next
+  fold(x) { if (!this.kind.split) return x; const d = x - this.peak; return this.peak + Math.sqrt(d * d + 4) - 2; } // an A-frame is the same wave on both sides of its peak
+  get rise() { return this.kind.surge ? Math.cos(this.t * 1.25) * this.kind.surge : 0; } // a surging wave: 1 as it heaves up, -1 as it sinks away
   foamAt(x) { const s = this.segAt(x + 2.5) || this.segAt(x); return s && s.type === 'foam' ? s : null; }
   configure() { // re-run live when the dev panel changes a value
     const p = this.cfg.wave; this.prof.configure(p, this.kind.dredge); this.speed = p.speed;
@@ -40,15 +42,15 @@ export class Wave {
   peelAt(x) { const p = this.cfg.wave, v = (1 - p.consistency) * .45;
     const run = p.sections ? 1 + 1.5 * p.sections * smooth(.3, .6, noise1(x * .075 + this.seed + 200)) * smooth(this.peak + 16, this.peak + 28, x) : 1; // fast sections: race them or go over the top
     return p.peelSpeed * run * this.blend(x, 'peel', 1) * (1 + v * noise1(x * .06 + this.seed)) * lerp(1, 7, smooth(this.end - 6, this.end + 6, x)); }
-  hollowAt(x) { const p = this.cfg.wave; if (this.segs.length) return p.barrels && this.blend(x, 'hollow', this.kind.hollow || 0); // sections: some throw, some crumble
+  hollowAt(x) { x = this.fold(x); const p = this.cfg.wave; if (this.segs.length) return p.barrels && this.blend(x, 'hollow', this.kind.hollow || 0); // sections: some throw, some crumble
     return p.barrels && smooth(-.35, .1, 1.4 * (p.barrels - 1) + noise1(x * .045 + this.seed + 50) * (1.1 - p.consistency * .6) + (p.intensity - .55) * 1.6 + (x < this.peak + 14 ? .1 : 0)); }
   get z() { return this.breakZ + (this.t - this.startT) * this.speed; }
-  ageAt(x) { const f = clamp((x - this.peak + PRE) / DX, 0, this.tb.length - 1.001), i = f | 0;
+  ageAt(x) { x = this.fold(x); const f = clamp((x - this.peak + PRE) / DX, 0, this.tb.length - 1.001), i = f | 0;
     return this.t - this.startT - lerp(this.tb[i], this.tb[i + 1], f - i); }
-  heightAt(x) { const p = this.cfg.wave;
+  heightAt(x) { x = this.fold(x); const p = this.cfg.wave, heave = this.kind.surge ? 1 + .16 * this.kind.surge * Math.sin(this.t * 1.25) : 1;
     const grow = lerp(.4, 1, smooth(-7, -.8, this.t - this.startT)) * smooth(0, 2.5, this.t), die = 1 - .85 * smooth(3, 9, this.t - this.endT);
     const env = smooth(this.peak - 85, this.peak - 25, x) * (1 - .8 * smooth(this.end + 30, this.end + 85, x));
-    return Math.max(.05, p.height * this.size * this.blend(x, 'high', 1) * grow * die * env * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
+    return Math.max(.05, p.height * this.size * this.blend(x, 'high', 1) * grow * die * env * heave * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
   get dead() { return this.t > this.endT + 7; }
   update(dt) { this.t += dt; }
 

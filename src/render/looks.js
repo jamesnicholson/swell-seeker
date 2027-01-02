@@ -14,6 +14,10 @@ export const PLACES = {
   violet: place(ramp('10183c 22346a 3f5a9a 7090c4 aebce2 ece6f0', 12), {}), // slate blue by day; the low sun turns it violet
   haze:   place(ramp('1b2a20 2f4732 4f6a45 7f8d57 b9b77c f4eccb', 12), { bed: -.5, foam: [1, .98, .92] }),
   jade:   place(ramp('031d1c 063a34 0a5c4a 179070 5cc890 b4f0b4 ecffdc', 12), { land: 1 }),
+  sand:   place(ramp('0a3a4c 0f6476 2a9a98 78c8ac c8e6bc f6f4d8', 12), { bed: -1 }),
+  shore:  place(ramp('20424a 3a6e6c 6aa08a b4c698 e6d8a8 fbf0d0', 12), { bed: -1, foam: [1, .96, .87] }), // sand stirred up in it
+  deep:   place(ramp('0c0a30 1a1c5a 2c3c8c 4a72b8 8ab8e0 e4f2fa', 12), { land: 1 }),
+  rock:   place(ramp('08181e 12333c 1f5860 48868a 96bcb4 e6f0e4', 12), { land: 1, cloud: [.94, .96, .98] }),
   reef:   place(ramp('02083a 041a68 063c9e 0872d0 1fb8e8 8cecf6 e2ffff', 12), { bed: 1, land: -1 }),
 };
 // [hour, name, sky horizon to overhead (9 steps), sun strength, sun height, moon, light on people and land, sun on water, clouds, whitewater, water: dimmed by, its bright end pulled to, how far]
