@@ -2,9 +2,9 @@
 // Frame: x along the crest (+x is the way it peels), y up, z toward shore, measured from the crest.
 // The renderer and the surfer both read this object, so what you see is what you ride.
 import { clamp, lerp, smooth, noise1, nextWave, WAVES, SECTIONS } from '../config.js';
-import { Profile, ROWS, R_BASE, R_TOP, R_TIP } from './profile.js';
+import { Profile, ROWS, R_BASE, R_TOP, R_TIP, R_CREST } from './profile.js';
 const DX = .5, PRE = 70;
-export const COLS = 230, CDX = .34, STRIDE = 10;
+export const COLS = 230, CDX = .34, STRIDE = 11;
 
 export class Wave {
   constructor(cfg, rand = Math.random) {
@@ -27,7 +27,7 @@ export class Wave {
   get kind() { return WAVES[this.cfg.now] || WAVES.classic; }
   segAt(x) { return this.segs.find(s => x >= s.x0 && x < s.x1); }
   blend(x, key, v) { for (const s of this.segs) { if (x < s.x0 - 6) break; const m = Math.max(SECTIONS[s.type].melt || 3, s.melt || 3); v = lerp(v, SECTIONS[s.type][key], smooth(s.x0 - m, s.x0 + m, x)); } return v; } // one section melts into the next
-  fold(x) { if (!this.kind.split) return x; const d = x - this.peak; return this.peak + Math.sqrt(d * d + 4) - 2; } // an A-frame is the same wave on both sides of its peak
+  fold(x) { if (!this.kind.split) return x; const d = x - this.peak; return this.peak + Math.sqrt(d * d + 1) - 1; } // an A-frame is the same wave on both sides of its peak
   get rise() { return this.kind.surge ? Math.cos(this.t * 1.25) * this.kind.surge : 0; } // a surging wave: 1 as it heaves up, -1 as it sinks away
   foamAt(x) { const s = this.segAt(x + 2.5) || this.segAt(x); return s && s.type === 'foam' ? s : null; }
   configure() { // re-run live when the dev panel changes a value
@@ -50,13 +50,24 @@ export class Wave {
   heightAt(x) { x = this.fold(x); const p = this.cfg.wave, heave = this.kind.surge ? 1 + .16 * this.kind.surge * Math.sin(this.t * 1.25) : 1;
     const grow = lerp(.4, 1, smooth(-7, -.8, this.t - this.startT)) * smooth(0, 2.5, this.t), die = 1 - .85 * smooth(3, 9, this.t - this.endT);
     const env = smooth(this.peak - 85, this.peak - 25, x) * (1 - .8 * smooth(this.end + 30, this.end + 85, x));
-    return Math.max(.05, p.height * this.size * this.blend(x, 'high', 1) * grow * die * env * heave * (this.kind.split ? .94 + .3 * Math.exp(-(((x - this.peak) / 12) ** 2)) : 1) * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
+    return Math.max(.05, p.height * this.size * this.blend(x, 'high', 1) * grow * die * env * heave * this.taper(x) * (this.kind.chase ? lerp(.8, 1.12, smooth(-5, -1.1, this.ageAt(x))) : 1) /* it stands up as the two become one */ * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
+  // An A-frame is a triangle: highest where it breaks, the shoulder falling away evenly ahead of that, on both sides of the peak. x already folded
+  taper(x) { if (!this.kind.split) return 1; const T = Math.min(0, this.t - this.startT), f = clamp((x - this.peak + PRE) / DX, 0, this.tb.length - 1.001), i = f | 0, a = Math.max(0, lerp(this.tb[i], this.tb[i + 1], f - i) - Math.max(0, this.t - this.startT)); return 1.32 - .76 * (1 - Math.exp(-a / 2.6)) * (T < 0 ? 1 : .92); }
+  // A double-up is two waves, one climbing onto the back of the other. merge: 0 while there are still two crests, 1 once the second stands on the first and only a step in the face is left
+  double(x, age, hollow) { const on = this.kind.chase; if (!on) return 0; const gone = 1 - smooth(hollow > .5 ? this.prof.closeAge - .2 : .8, hollow > .5 ? this.prof.closeAge + .7 : 2.4, age); return on * gone * (1 - .72 * smooth(-.5, .5, age) * hollow) /* sucked up into the lip as it throws */ * lerp(.6, 1, clamp((this.blend(x, 'high', 1) - 1) / .4, 0, 1)); }
+  shape(x, age, hollow, H, Z, Y, E) { // one column: the wave, and for a double-up the step
+    this.prof.column(age, hollow, H, Z, Y); const k = this.double(x, age, hollow); if (E) E.fill(0); if (k < .01) return;
+    const m = smooth(-6.5, -2, age), top = Y[R_TOP] || 1, at = lerp(.84, .4, m), d = H * k * lerp(1.5, .55, m), b = .1; // where the step is up the face, and how deep
+    for (let r = 0; r <= R_TOP; r++) { const u = Y[r] / top, e = (u - at) / b; if (E) E[r] = k * clamp(e + 4, 0, 8); Z[r] += d * (1 - smooth(at - b, at + b, u)) * (1 - smooth(3.6, 6.8, Z[r] / H)); Y[r] -= H * k * (.05 + .1 * (1 - m)) * Math.exp(-((e - .7) ** 2) * 1.6); } // a dip between them; the first wave stands out in front of the second
+    const thick = .11 * H * k * m * smooth(-1, .3, age); if (thick > .01) for (let r = R_TIP + 1; r < R_CREST + 10; r++) Y[r] += thick * Math.sin(Math.PI * (r - R_TIP) / (R_CREST + 10 - R_TIP)); // two waves' worth of water in the lip
+  }
+  ledge(c) { const k = this.double(c.x, c.age, c.hollow); if (k < .3 || c.age < -3) return -1; const y = .4 * c.Y[R_TOP]; let i = R_BASE; while (i < R_TOP && c.Y[i] < y) i++; return c.S[i] / c.L; } // how far up the face the step is, or -1
   get dead() { return this.t > this.endT + 7; }
   update(dt) { this.t += dt; }
 
   sample(x, c = this.col) { // one column, with arc length S up the face from its base
     c.x = x; c.age = this.ageAt(x); c.H = this.heightAt(x); c.hollow = this.hollowAt(x);
-    this.prof.column(c.age, c.hollow, c.H * (1 + this.breathe(x, c.age)), c.Z, c.Y);
+    this.shape(x, c.age, c.hollow, c.H * (1 + this.breathe(x, c.age)), c.Z, c.Y);
     c.S[R_BASE] = 0;
     for (let i = R_BASE + 1; i < ROWS; i++) c.S[i] = c.S[i - 1] + Math.hypot(c.Z[i] - c.Z[i - 1], c.Y[i] - c.Y[i - 1]);
     for (let i = R_BASE - 1; i >= 0; i--) c.S[i] = c.S[i + 1] - Math.hypot(c.Z[i] - c.Z[i + 1], c.Y[i] - c.Y[i + 1]);
@@ -84,10 +95,10 @@ export class Wave {
 
   // Whole visible mesh. Per vertex: position3, normal3, flow distance, age, control row, hollowness
   build(centreX) {
-    const V = this.verts, x0 = Math.floor((centreX - 50) / CDX) * CDX, Z = this.col.Z, Y = this.col.Y; this.x0 = x0;
+    const V = this.verts, x0 = Math.floor((centreX - 50) / CDX) * CDX, Z = this.col.Z, Y = this.col.Y, E = this.step ||= new Float64Array(ROWS); this.x0 = x0;
     for (let c = 0; c < COLS; c++) {
       const x = x0 + c * CDX, age = this.ageAt(x), H = this.heightAt(x), hollow = this.hollowAt(x);
-      this.prof.column(age, hollow, H * (1 + this.breathe(x, age)), Z, Y);
+      this.shape(x, age, hollow, H * (1 + this.breathe(x, age)), Z, Y, E);
       const lump = smooth(this.prof.closeAge * hollow + .6, this.prof.closeAge * hollow + 1.8, age) * H;
       let s = 0; const o = c * ROWS * STRIDE;
       for (let r = 0; r < ROWS; r++) {
@@ -95,7 +106,7 @@ export class Wave {
         if (r) s += Math.hypot(Z[r] - Z[r - 1], Y[r] - Y[r - 1]); else s = -Z[0];
         y += this.ripple(x, s);
         if (lump > .01 && r > 14 && r < 72) { const n = noise1(x * 1.3 + r * .31 + this.t * 3) + .6 * noise1(x * 2.9 - r * .5 - this.t * 4.5); y += lump * .05 * n; z += lump * .06 * n; }
-        V[q] = x; V[q + 1] = y; V[q + 2] = z; V[q + 6] = s; V[q + 7] = age; V[q + 8] = r / 4; V[q + 9] = hollow;
+        V[q] = x; V[q + 1] = y; V[q + 2] = z; V[q + 6] = s; V[q + 7] = age; V[q + 8] = r / 4; V[q + 9] = hollow; V[q + 10] = E[r];
       }
       const tip = V[o + R_TIP * STRIDE + 6]; // water runs up the face, along the ceiling and out of the tip; mirror it outside
       for (let r = R_TIP + 1; r < ROWS; r++) { const q = o + r * STRIDE + 6; V[q] = 2 * tip - V[q]; }

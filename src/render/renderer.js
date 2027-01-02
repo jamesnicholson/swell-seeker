@@ -38,7 +38,7 @@ export class Renderer {
     const attr = (list, stride) => { let o = 0; list.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o); o += n * 4; }); };
     const vao = f => { const v = gl.createVertexArray(); gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
     this.quad = vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); attr([2], 2); });
-    this.mesh = vao(() => { this.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferData(gl.ARRAY_BUFFER, COLS * ROWS * STRIDE * 4, gl.DYNAMIC_DRAW); attr([3, 3, 4], STRIDE);
+    this.mesh = vao(() => { this.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferData(gl.ARRAY_BUFFER, COLS * ROWS * STRIDE * 4, gl.DYNAMIC_DRAW); attr([3, 3, 4, 1], STRIDE);
       const ix = new Uint16Array((COLS - 1) * (ROWS - 1) * 6); let k = 0; for (let c = 0; c < COLS - 1; c++) for (let r = 0; r < ROWS - 1; r++) { const a = c * ROWS + r, b = a + ROWS; ix.set([a, b, a + 1, b, b + 1, a + 1], k); k += 6; }
       this.n = k; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); });
     this.parts = vao(() => { this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, PARTS * 32, gl.DYNAMIC_DRAW); attr([4, 4], 8); });

@@ -79,7 +79,7 @@ export const WAVES = {
   shore:    { name: 'Shore dump',     note: 'It heaves straight onto the sand. Race a short, fast barrel and get out before it lands on you.', tip: 'RACE IT, THEN GET OUT OVER THE TOP', look: 'shore',
     height: 3, speed: 7.6, peelSpeed: 7.4, period: 1.5, intensity: 1, barrelSize: 1.1, barrelTime: 1.1, steepness: 1.5, curvature: 1.4, consistency: .6, length: 88, plan: ['barrel'], dredge: .13, hollow: 1, tube: 1.25, slam: .3, warn: .85, feel: { turn: 1.15, pump: 1.25 },
     board: { l: .84, w: 1.1, a: 'pink', b: 'gold' }, cam: { d: 1.06, y: -.1 }, sound: 1.3, goal: { key: 'tube', label: 'TUBE TIME', unit: 'S', steps: [1.5, 4, 7] } },
-  double:   { name: 'Double-up',      note: 'A second swell catches the first. Where they meet, the wall jumps up and throws.', tip: 'BE READY WHEN IT JUMPS UP', look: 'deep',
+  double:   { name: 'Double-up',      note: 'Two waves in one: the second climbs onto the first, leaves a step in the face, then jumps up and throws.', tip: 'BE READY WHEN IT JUMPS UP', look: 'deep',
     height: 3.4, speed: 8, peelSpeed: 6.4, period: 5, consistency: .85, steepness: 1.1, curvature: 1.2, barrelTime: 2, length: 210, chase: true, plan: ['wall', 'double', 'wall', 'double'], feel: { pump: 1.1 },
     board: { l: 1.04, w: .94, a: 'navy', b: 'coral' }, cam: { d: .98 }, sound: 1.2, goal: { key: 'jack', label: 'DOUBLE-UPS MADE', steps: [1, 2, 3] } },
   surge:    { name: 'Surge',          note: 'Deep water heaving at the rocks. It hardly breaks, it breathes: pump as it lifts you, glide as it drops.', tip: 'PUMP AS IT LIFTS YOU', look: 'rock',

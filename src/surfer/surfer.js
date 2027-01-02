@@ -72,7 +72,7 @@ export class Surfer {
   takeoff(c) {
     let i = 12; while (i < 36 && c.Z[i] > this.z) i++; this.f = clamp(c.S[i] / c.L, .2, .85);
     const p = this.wave.pointOn(c, this.f * c.L, this.p); this.lag = this.z - p.z; // eased out, so the wave picks you up rather than snapping you onto it
-    this.weight.reset(); this.soup.reset(); this.speed = 2 + this.momentum * 3; this.balance = 1; this.rideTime = 0; this.tubeTime = 0; this.combo.reset(); this.goal.reset(); this.flow.reset(); this.load = this.whip = 0; this.loading = false; this.nose = this.noseT = 0; this.seg = null; this.stats.waves++; this.turnDir = 0; this.turnAcc = 0; this.low = 0; this.warned = false; this.drop = null; this.outT = 0; this.lean = 0; this.skid = null; this.fade = 0; this.puff = 1; this.faded = false; this.driveT = this.pump = 0; this.leaving = null; this.slide = null; this.door = null; this.lay = this.coffin = this.coffinT = this.flat = this.pig = 0; this.backT = 0;
+    this.weight.reset(); this.soup.reset(); this.speed = 2 + this.momentum * 3; this.balance = 1; this.rideTime = 0; this.tubeTime = 0; this.combo.reset(); this.goal.reset(); this.flow.reset(); this.load = this.whip = 0; this.loading = false; this.nose = this.noseT = 0; this.seg = null; this.stats.waves++; this.turnDir = 0; this.turnAcc = 0; this.low = 0; this.warned = false; this.drop = null; this.outT = 0; this.lean = 0; this.skid = null; this.fade = 0; this.puff = 1; this.faded = false; this.driveT = this.pump = 0; this.leaving = null; this.slide = null; this.door = null; this.stepT = -9; this.above = 0; this.lay = this.coffin = this.coffinT = this.flat = this.pig = 0; this.backT = 0;
     this.popT = clamp(-.6 - c.age, .7, 1.5); this.popped = null; this.set(S.CATCH); this.emit('catch');  // popT: the moment to jump up, as the wave stands under you
   }
   // Prone on the wave: seconds from the perfect moment to stand (negative = still to come), and how wide "perfect" is
@@ -163,6 +163,7 @@ export class Surfer {
     } else this.pinned = 0;
     this.hitLip = Math.max(0, (this.hitLip || 0) - dt);
     this.turns(dt, c);
+    if (w.kind.chase && !this.covered) { const L = w.ledge(c), side = L < 0 ? 0 : this.f > L + .03 ? 1 : this.f < L - .03 ? -1 : this.above; if (this.above > 0 && side < 0 && up < -.3 && this.speed > 5.5 && !this.drop && this.rideTime - (this.stepT || -9) > 2.5) { this.stepT = this.rideTime; this.drop = { y: 0, z: 0, t: 0, T: .36, hop: .42 }; this.balance -= .05; this.score('step', clamp(this.speed / 9, .6, 1.5)); this.emit('spray', { big: 1 }); } this.above = side; } // off the top wave onto the one beneath: the board leaves the water for a moment
     // barrel
     if (this.covered) { if (!this.tubeTime) { this.emit('barrelIn'); if (this.door && !this.door.out) this.turnAcc = this.back = 0; } this.inTube(dt, c, closeA); this.outT = 0; this.tubeTime += dt; this.goal.run.tube += dt; if (this.tubeTime > .8 && (seg?.type === 'barrel' || seg?.type === 'double')) this.made(seg); if (!this.cfg.ride.tube) this.balance -= Math.max(0, Math.abs(this.f - .4) - .24) * 3.2 * dt * (1.4 - K.forgiving); if (!this.riding) return; this.combo.timer = Math.max(this.combo.timer, 1.5); }
     else if (this.door && !this.door.out && this.tubeTime > .35 && this.x > w.peak + 4 && !foam && !soup && c.age < 1.2) { if ((this.outT += dt) > .12) this.barrelOut(true); } // daylight on the far side
@@ -233,8 +234,8 @@ export class Surfer {
   inTube(dt, c, closeA) { // the deeper you sit the more it pays, the tighter the line, and every so often the tube breathes out
     const T = this.cfg.ride.tube; if (!T) return; const deep = this.depth; if (!this.tubeTime) { this.deep = this.deepT = this.sweetT = this.inT = 0; this.spit = { t: 2 + (Math.abs(this.wave.seed) * 7.3 + this.stats.barrels) % 1 * 1.2 }; }
     if (this.hand > .5 && w0(this)) this.pig = (this.pig || 0) + dt; this.deep = (this.deep || 0) + (deep + .25 * this.hand) * dt; this.balance += this.hand * .3 * dt; // fingers in the wall steady you
-    const E = this.edge; this.inT = this.outT ? 0 : (this.inT || 0) + dt; const on = Math.min(1, this.inT * 2.5); if (E.k < .1) this.sweetT += dt; if (E.which === 'deep') this.deepT += dt; // a moment to settle in before any of it bites
-    if (E.which === 'high' && this.f > .9 && this.inT > .45) return this.wipe(E.cause);
+    const E = this.edge; this.inT = this.outT ? 0 : (this.inT || 0) + dt; const on = this.wave.kind.chase ? smooth(.35, 1.3, this.inT) : Math.min(1, this.inT * 2.5); /* a double-up throws out of nowhere: time to get down off the top wave */ if (E.k < .1) this.sweetT += dt; if (E.which === 'deep') this.deepT += dt; // a moment to settle in before any of it bites
+    if (E.which === 'high' && this.f > .9 && this.inT > (this.wave.kind.chase ? .95 : .45)) return this.wipe(E.cause);
     this.balance -= T * on * E.k * { high: 1.95, low: 1.7, deep: this.driveT > 0 ? .5 : 1.8 }[E.which || 'low'] * lerp(1.25, .85, this.cfg.surfer.forgiving) * dt; // pumping for daylight is the way out of the deep end
     const p = this.spit; p.t -= dt; if (!p.warned && p.t < 1.5) { p.warned = true; this.emit('spitWarn'); }
     if (p.t <= 0) { const out = deep < .5; this.emit('spit', { out }); if (out) { this.speed += 2.5; this.score('spat', .7 + .3 * T); } else this.balance = Math.max(.12, this.balance - .35 * T); p.t = 3.6; p.warned = false; }

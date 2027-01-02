@@ -1,7 +1,7 @@
 // Names, points and combo chaining. Add a manoeuvre by adding a row.
 export const TRICKS = {
   bottom: ['BOTTOM TURN', 60], top: ['TOP TURN', 120], snap: ['SNAP', 220], carve: ['CARVE', 90], cutback: ['CUTBACK', 240],
-  roundhouse: ['ROUNDHOUSE CUTBACK', 420], reentry: ['RE-ENTRY', 300], floater: ['FLOATER', 260], air: ['STRAIGHT AIR', 350],
+  roundhouse: ['ROUNDHOUSE CUTBACK', 420], reentry: ['RE-ENTRY', 300], floater: ['FLOATER', 260], step: ['STEP DROP', 220], air: ['STRAIGHT AIR', 350],
   drop: ['TAKE-OFF', 100], barrel: ['BARREL', 500], backdoor: ['BACKDOOR BARREL', 1300], kickout: ['CLEAN KICK-OUT', 150], nose: ['HANG TEN', 170], five: ['HANG FIVE', 150], coffin: ['COFFIN RIDE', 260], dropknee: ['DROP-KNEE TURN', 260], tailslide: ['TAILSLIDE', 360], layback: ['LAYBACK', 300], spin: ['SURFACE 360', 400], pigdog: ['PIG-DOG BARREL', 620], over: ['OVER THE FOAM', 320], broke: ['BROKE FREE', 260], made: ['SECTION MADE', 200], power: ['POWER HIT', 240], spat: ['SPAT OUT', 600], escape: ['BACK FROM THE DEEP', 800],
 };
 export const GRABS = { indy: ['INDY', 180], method: ['METHOD', 240], tail: ['TAIL GRAB', 200], superman: ['SUPERMAN', 350] };

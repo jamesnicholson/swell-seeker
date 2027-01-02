@@ -13,9 +13,9 @@ vec3 foam(float v,vec2 p){ float q=clamp(floor(v*7.+bayer(p)*.35),0.,6.); return
 `;
 export const MESH_VS = `#version 300 es
 precision highp float;
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aS;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aS; layout(location=3) in float aE; out float vE;
 uniform mat4 uVP; out vec3 vP; out vec3 vN; out vec4 vS;
-void main(){ vP=aP; vN=aN; vS=aS; gl_Position=uVP*vec4(aP,1.); }`;
+void main(){ vP=aP; vN=aN; vS=aS; vE=aE; gl_Position=uVP*vec4(aP,1.); }`;
 
 // open-sea colour, shared by the backdrop and the flat parts of the mesh so the seam never shows
 const SEA = `
@@ -53,7 +53,7 @@ vec3 seaCol(vec3 p,float dist,vec2 fc){
   return c;
 }`;
 export const MESH_FS = HEAD + SEA + `
-in vec3 vP; in vec3 vN; in vec4 vS; out vec4 o; uniform float uWhite, uFoam;
+in vec3 vP; in vec3 vN; in vec4 vS; in float vE; out vec4 o; uniform float uWhite, uFoam;
 void main(){
   vec2 fc=gl_FragCoord.xy; vec3 N=normalize(vN), Vw=uCam-vP; float dist=length(Vw); Vw/=dist;
   float sf=vS.x-uScroll, age=vS.y, row=vS.z, hol=vS.w, h=vP.y/uH, x=vP.x;
@@ -90,6 +90,8 @@ void main(){
   // light bent by the surface dances in a net: on the lower face, and across the ceiling of the tube
   float net=min(texture(uNoise,vec2(shear*.070+uT*.012,sf*.075+uT*.021)).b,texture(uNoise,vec2(shear*.083-uT*.015,sf*.066-uT*.013)).b), ca=smoothstep(.60,.80,net)*clear;
   v+=ca*mix(.045*face*smoothstep(.75,.2,hh)*open_,.10*(1.-.8*deep)*(.4+.6*ceil_),in_);
+  float led=0.; if(vE>.2&&row<9.){ float q=vE-4., on=smoothstep(.2,1.2,vE)*(1.-in_*.55)*(1.-smoothstep(5.,8.6,row)); // a double-up: the top of the first wave is a shelf in the face. It catches the sky, and the second wave stands in shade on the back of it
+    v+=on*(.20*smoothstep(-1.5,-.5,q)*(1.-smoothstep(-.1,.8,q))-.15*smoothstep(.1,.9,q)*(1.-smoothstep(1.3,2.6,q))); led=on*smoothstep(.62,.12,abs(q+1.1+(st2-.5)*.7+(chop-.5)*.5)); }
   vec3 c=water(v,fc);
   { float q=(glowIn*(.55+.6*hh)+.9*thin*clear*(.4+.6*wide))*smoothstep(.62,1.,hh)*(.45+.95*smoothstep(.40,.68,st))+bayer(fc)*.20; if(q>.80) c=mix(c,WARM,.16); if(q>1.10) c=mix(c,WARM,.34); } // the sun itself, through the thin of the lip
   if(spark>.80) c=mix(c,WARM*W[9]/200.,.55); if(spark>.88) c=mix(W[10]/255.,WARM,.7); if(spark>.955) c=vec3(1.,.995,.95);
@@ -133,6 +135,7 @@ void main(){
   if(edge>.45) c=foam(.60+.34*grain+(texture(uNoise,vec2(x*.55+(st2-.5)*.10,sf*.07)).r-.5)*.95+(st2-.5)*.35-.22*smoothstep(.75,.45,edge),fc); // ropes of falling water
   float crest=smoothstep(.9,.2,abs(row-16.)+(grain-.5)*1.5)*smoothstep(-1.1,-.1,age)*(1.-smoothstep(.2,1.,age)*.5);
   if(crest>.5) c=foam(.7+.4*grain,fc);
+  if(led>.35){ float cr=led*.55+lace*.45+smoothstep(-3.2,-.4,age)*.16+bayer(fc)*.12; if(cr>.98) c=foam(.5+.4*grain,fc); else if(cr>.72) c=mix(c,W[9]/255.,.55); } // a bright line along its edge, which starts to crumble as the curl gets near
   // sun glitter on the glassy shoulder
   float gl=texture(uNoise,vec2(shear*.33,sf*.12+uT*.03)).r;
   if(face>.5&&in_<.3&&hh>.28&&gl-.10*(1.-smoothstep(4.,12.,dist))>.88-.05*hh&&age<.3) c=W[9]/255.;

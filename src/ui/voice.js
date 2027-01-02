@@ -19,6 +19,7 @@ const TIPS = [
   ['tube2', 'Hold still, let it cover you', 'Hold shift and let it cover you', (s, w, g) => s.riding && !s.covered && g.next === 'barrel', 2],
   ['side', 'Left or right? Pick a side!', 0, (s, w) => s.mode === 'water' && !s.passed && s.z > 20 && !!w.kind.split, 2],
   ['door', 'Backdoor: drop in, then drag back at the peak', 'Backdoor: drop in, then steer back at the peak', (s, w) => s.mode === 'water' && !s.passed && s.z > 24 && !!w.kind.split && s.stats.waves > 1, 2],
+  ['two', 'Two waves in one! Watch the step', 0, (s, w) => s.mode === 'water' && !s.passed && s.z > 20 && !!w.kind.chase, 2],
   ['jack', 'It jumps up here, get ready!', 0, (s, w, g) => calm(s) && g.next === 'double', 2],
   ['surge', 'Pump as it lifts you!', 0, (s, w) => calm(s) && w.rise > .3 && s.rideTime > 3, 2],
   ['inside', 'Stay in the middle...', 0, s => s.covered && s.tubeTime > .5 && s.edge.k < .1, 2],
