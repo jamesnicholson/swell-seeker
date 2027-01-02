@@ -36,7 +36,7 @@ class App {
     for (const e of s.events) { this.hud.event(e, s);
       if (e.type === 'spray') this.sprayK = Math.max(this.sprayK || 0, e.k || 1);
       if (e.type === 'stroke') { fx.burst(tx, ty, tz, 8, 2); this.audio.splash(.12); } if (e.type === 'pop' && e.q === 'perfect') { fx.burst(s.x, s.y, s.z, 24, 3); this.audio.splash(.35); }
-      if (e.type === 'star') { this.star(e.n); this.flash = .2; this.audio.chime(e.n); } if (e.type === 'made') this.audio.chime(0); if (e.type === 'barrelOut' && e.far) { this.audio.chime(3); this.flash = Math.max(this.flash, .25); this.buzz(20, 40, 40); }
+      if (e.type === 'star') { this.star(e.n); this.flash = .2; this.audio.chime(e.n); } if (e.type === 'made') this.audio.chime(0); if (e.type === 'barrelOut' && (e.far || e.door)) { this.audio.chime(3); this.flash = Math.max(this.flash, .25); this.buzz(20, 40, 40); }
       if (e.type === 'heatOver') this.heatOver(); if (e.type === 'flow') { this.flash = .16; this.audio.chime(3); this.buzz(15); } if (e.type === 'spitWarn') this.audio.splash(.3);
       if (e.type === 'spit') { fx.spit(w, s.x - 5); fx.spit(w, s.x - 2); this.flash = e.out ? .3 : .6; this.shake = e.out ? .5 : 1.2; this.audio.splash(.9); }
       if (e.type === 'drive') fx.burst(tx, ty, tz, 16 * e.q, 2.4);

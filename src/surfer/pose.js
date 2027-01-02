@@ -3,7 +3,7 @@
 // Extra channels: turn = how far the chest faces the nose (0 side-on stance, PI/2 square on), elbow = +1 up / -1 down,
 // pitch = nose lift, sink = metres the board sits below the surface, look = where the face points,
 // toe = 1 when the feet trail behind, roll = shoulders tipping side to side.
-import { S } from './surfer.js'; import { Stance, footing } from './stance.js'; import { Afloat } from './afloat.js'; import { Fall } from './fall.js'; import { Grab } from './grab.js';
+import { S } from './surfer.js'; import { Stance, footing } from './stance.js'; import { Afloat } from './afloat.js'; import { Fall } from './fall.js'; import { Grab, rail } from './grab.js';
 import { clamp, lerp, smooth } from '../config.js';
 const J = ['pelvis', 'chest', 'head', 'handF', 'handB', 'footF', 'footB'];
 const W0 = [15, 14, 13, 10.5, 10.5, 17, 17], Z0 = [.72, .68, .62, .5, .5, .85, .85]; // spring rate and damping per joint
@@ -32,9 +32,14 @@ export class Pose {
     }
     // on their feet: stance.js moves the body; grabs (grab.js) and walking to the nose go on top of it
     const t = this.stance, B = t.B; ff[0] += this.shuf[0]; ff[1] += this.shuf[2]; fb[0] += this.shuf[1]; fb[1] += this.shuf[3]; w.hips = t.p.hips; w.wade = w.lift = w.toe = w.sink = w.tip = w.yaw = 0; w.turn = t.p.turn; w.roll = t.p.roll; w.elbow = -1; w.look = t.look || w.look; w.pitch = s.stall && s.riding ? .1 : 0; w.tr = w.ty = w.tp = 0; let q = t.build(s, B, ff, fb); if (this.grab.on) return this.grab.over(q, at, s.wave?.kind?.board, time, w);
-    if (s.nose > .02) { const n = smooth(.1, 1, s.nose), wob = (s.wobble || 0) * Math.sin(time * 9) * .1, a = smooth(0, .42, s.nose), b = smooth(.3, .8, s.nose), c = smooth(.7, 1, s.nose), hop = k => 4 * k * (1 - k); const N = copy(P.nose), z = Math.sin(time * 1.5), y = Math.sin(time * 2.3 + 1), dip = .05 + .04 * Math.sin(time * 1.1); // up there: knees give, hips sway, the arms do the balancing
+    if (s.nose > .02) { const n = smooth(.1, 1, s.nose), wob = (s.wobble || 0) * Math.sin(time * 9) * .1, a = smooth(0, .42, s.nose), b = smooth(.3, .8, s.nose), c = Math.min(smooth(.7, 1, s.nose), smooth(1, 1.35, s.noseT || 0)) /* five toes first, then the other five */, hop = k => 4 * k * (1 - k); const N = copy(P.nose), z = Math.sin(time * 1.5), y = Math.sin(time * 2.3 + 1), dip = .05 + .04 * Math.sin(time * 1.1); // up there: knees give, hips sway, the arms do the balancing
       N[0][1] -= dip; N[1][1] -= dip * .9; N[2][1] -= dip * .8; N[0][2] += .04 * z; N[1][2] -= .03 * z; N[1][0] -= .05 + .02 * y; N[3][1] += .1 * z - dip; N[4][1] -= .12 * z + dip; N[3][2] += .06 * y; N[4][2] += .08 * y; q = mix(q, N, n); // cross-step: back foot over, front foot past it, back foot up beside it
       q[6] = [lerp(lerp(at.back, .6, a), .93, c), .08 + .1 * (hop(a) + hop(c)), .05 * n + .13 * hop(a)]; q[5] = [lerp(at.front, 1.12, b), .08 + .1 * hop(b), -.05]; q[3][1] += wob; q[4][1] -= wob; q[1][0] -= .05 * (s.wobble || 0); w.turn = lerp(w.turn, 1.1, n); w.pitch -= .05 * n; }
+    const ride = s.riding && !s.covered ? 1 : 0, L = this.layK = (this.layK || 0) + ((ride && s.lay > .2 ? 1 : 0) - (this.layK || 0)) * .14, D = this.kneeK = (this.kneeK || 0) + ((ride && s.wave?.kind?.nose && !(s.nose > .1) && Math.cos(s.heading) < .25 && Math.abs(s.omega) > .8 ? 1 : 0) - (this.kneeK || 0)) * .12, G = this.pigK = (this.pigK || 0) + ((s.covered && s.hand > .3 && B < 0 ? 1 : 0) - (this.pigK || 0)) * .12, C = smooth(0, 1, s.coffin || 0), z = Math.sin(time * 2.1);
+    if (L > .02) { q = mix(q, [[at.mid - .05, .3, .2 * B], [at.mid - .16, .47, .6 * B], [at.mid - .1, .66, .83 * B], [at.mid + .3, .88, .5 * B], [at.mid - .56, .22, .92 * B], ff, fb], L); w.turn = lerp(w.turn, .5, L); w.hips = lerp(w.hips, .7, L); w.look = [.9, .25, -.2 * B]; } // laid back into the wall, one hand in it
+    if (D > .02) { q = mix(q, [[at.mid - .1, .4, -.04], [at.mid + .02, .84, .04], [at.mid + .12, 1.14, .08], [at.mid + .5, .94 + .05 * z, .3], [at.mid - .5, 1.02 - .05 * z, -.12], [ff[0] + .06, ff[1], ff[2]], [fb[0] - .16, fb[1], fb[2] - .04]], D); w.turn = lerp(w.turn, 1.3, D); w.hips = lerp(w.hips, 1.35, D); } // back knee to the deck
+    if (G > .02) { const H = rail(s.wave?.kind?.board, at.front - .2, 1); q = mix(q, [[at.mid - .06, .3, -.12], [at.mid + .14, .6, .12], [at.mid + .32, .84, .16], H, q[4], ff, fb], G); } // pig-dog: low, outside rail in the front hand, the other one in the wall
+    if (C > .02) { const y = .012 * z; q = mix(q, [[.06, .17, 0], [-.39, .2 + y, 0], [-.7, .25 + y, 0], [-.3, .34 + y, -.07], [-.3, .35 + y, .07], [.86, .14, -.07], [.86, .14, .07]], C); w.turn = lerp(w.turn, 1.57, C); w.hips = lerp(w.hips, 1.57, C); w.look = [.1 + .9 * (1 - C), 1.2 * C, 0]; } // flat out on their back, arms folded, feet first
     return q;
   }
   // Feet follow the weight when it stays put: the front one creeps up the board to run, the back one steps onto the tail to turn or slow. A longboard has room to walk.

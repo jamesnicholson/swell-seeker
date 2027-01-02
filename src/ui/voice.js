@@ -18,6 +18,7 @@ const TIPS = [
   ['pump', 'Tap to pump for speed', 'Space to pump for speed', s => calm(s) && s.rideTime > 5 && s.speed < 8.5 && !(s.driveT > 0), 2],
   ['tube2', 'Hold still, let it cover you', 'Hold shift and let it cover you', (s, w, g) => s.riding && !s.covered && g.next === 'barrel', 2],
   ['side', 'Left or right? Pick a side!', 0, (s, w) => s.mode === 'water' && !s.passed && s.z > 20 && !!w.kind.split, 2],
+  ['door', 'Backdoor: drop in, then drag back at the peak', 'Backdoor: drop in, then steer back at the peak', (s, w) => s.mode === 'water' && !s.passed && s.z > 24 && !!w.kind.split && s.stats.waves > 1, 2],
   ['jack', 'It jumps up here, get ready!', 0, (s, w, g) => calm(s) && g.next === 'double', 2],
   ['surge', 'Pump as it lifts you!', 0, (s, w) => calm(s) && w.rise > .3 && s.rideTime > 3, 2],
   ['inside', 'Stay in the middle...', 0, s => s.covered && s.tubeTime > .5 && s.edge.k < .1, 2],
@@ -28,6 +29,11 @@ const TIPS = [
   ['foam', 'Broken bit, go up and over it', 0, (s, w, g) => calm(s) && g.next === 'foam', 2],
   ['lip2', 'Tap, then hold. Let go at the lip', 'Hold space, let go at the lip', s => calm(s) && s.rideTime > 9, 2],
   ['air', 'In the air: swipe to spin, tap to grab', 'In the air: arrows to spin, shift to grab', s => s.mode === 'water' && !s.passed && s.z > 20 && s.stats.airs > 0, 2], // up there is no time to read: told between waves
+  ['turns', 'Tap, then hold: let go mid-wave to lay back', 'Hold space, let go mid-wave to lay back', (s, w) => s.mode === 'water' && !s.passed && s.z > 24 && s.stats.waves > 2 && !w.kind.nose, 2],
+  ['fins', 'Pull back as you let go, and the fins slide', 'Steer back as you let go, and the fins slide', (s, w) => s.mode === 'water' && !s.passed && s.z > 24 && s.stats.waves > 3 && !w.kind.nose, 2],
+  ['coffin', 'Tap, then keep holding to lie down', 'Keep holding space to lie down', (s, w) => s.mode === 'water' && !s.passed && s.z > 24 && !!w.kind.nose && s.stats.waves > 1, 2],
+  ['alley', 'In the air: swipe back for an alley-oop', 'In the air: steer back for an alley-oop', s => s.mode === 'water' && !s.passed && s.z > 24 && s.stats.airs > 2, 2],
+  ['rodeo', 'In the air: swipe corner to corner to flip', 'In the air: steer up and across to flip', s => s.mode === 'water' && !s.passed && s.z > 24 && s.stats.airs > 5, 2],
   ['bail', 'In the air: tap twice to bail out', 'In the air: space to bail out', s => s.mode === 'water' && !s.passed && s.z > 20 && s.stats.airs > 3 && !!s.cfg.ride.risk, 1],
 ];
 const SURE = { uhoh: .15, wobble: .15, losing: .15, over: .1 }; // seconds it has to stay true before it is worth saying
@@ -70,8 +76,8 @@ export class Voice {
     if (e.type === 'wipe') { this.clear(); this.after = /SIDEWAYS/.test(e.cause) && Math.abs(s?.air0?.off || 0) > .3 ? 'Let go right at the lip!' : lesson(e.cause); } // let the slam speak, explain once they are up
     if (e.type === 'surface' && this.after) { this.say(this.after, CHEER); this.after = ''; }
     if (e.type === 'ride') this.last = e.pts; if (e.type === 'exit') { this.clear(); this.say((e.clean ? 'Nice one! ' : e.how === 'pop' ? 'Popped off! ' : 'That\'s the end of it. ') + pts(this.last), CHEER, { col: e.clean ? 'good' : '' }); }
-    if (e.type === 'pop') this.say({ perfect: 'Perfect!', good: 'Good drop!', early: 'A bit early!', late: 'A bit late!', slow: 'Bit slow!' }[e.q], CHEER, { hold: 1.3, col: e.q === 'perfect' ? 'good' : '' });
+    if (e.type === 'pop' && this.now?.live) this.now = null; if (e.type === 'pop') this.say({ perfect: 'Perfect!', good: 'Good drop!', early: 'A bit early!', late: 'A bit late!', slow: 'Bit slow!' }[e.q], CHEER, { hold: 1.3, col: e.q === 'perfect' ? 'good' : '' });
     if (e.type === 'miss') this.say(/SHOULDER/.test(e.why) ? 'Too far out, sit by the buoy' : 'Needed to paddle harder!', CHEER); if (e.type === 'letGo') { this.clear(); this.say('Not this one...', CHEER); }
-    if (e.type === 'barrelOut') this.say(e.far ? 'Back from the deep!' : e.t > 1 ? e.t.toFixed(1) + ' seconds in there!' : 'In and out!', CHEER, { col: 'good' }); if (e.type === 'soupOut') this.cheerSoon('Phew, free!', { hold: 1.3, col: 'good' }); if (e.type === 'land' && s.riding && !e.hop) e.q < .4 ? this.cheerSoon('Just hung on!', { hold: 1.4 }) : this.cheerSoon(this.cheer(s), { hold: 1.2, col: 'good', id: 'woo' });
+    if (e.type === 'barrelOut') this.say(e.door ? 'Backdoored it!' : e.far ? 'Back from the deep!' : e.t > 1 ? e.t.toFixed(1) + ' seconds in there!' : 'In and out!', CHEER, { col: 'good' }); if (e.type === 'soupOut') this.cheerSoon('Phew, free!', { hold: 1.3, col: 'good' }); if (e.type === 'land' && s.riding && !e.hop) e.q < .4 ? this.cheerSoon('Just hung on!', { hold: 1.4 }) : this.cheerSoon(this.cheer(s), { hold: 1.2, col: 'good', id: 'woo' });
   }
 }

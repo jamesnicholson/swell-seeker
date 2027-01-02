@@ -1,5 +1,5 @@
 // What this wave is asking for, measured over one ride. Three stars; no DOM, no drawing.
-const BIG = new Set(['top', 'snap', 'reentry', 'cutback', 'roundhouse', 'power']); // turns worth counting
+const BIG = new Set(['top', 'snap', 'reentry', 'cutback', 'roundhouse', 'power', 'tailslide', 'layback', 'spin', 'dropknee']); // turns worth counting
 export class Goal {
   constructor(s) { this.s = s; this.reset(); }
   reset() { this.run = { top: 0, tube: 0, nose: 0, air: 0, foam: 0, made: 0, move: 0, pts: 0, turns: 0, jack: 0, len: 0 }; this.x0 = null; this.stars = 0; this.t0 = this.s.combo.total; this.def = this.s.wave.kind.goal; }

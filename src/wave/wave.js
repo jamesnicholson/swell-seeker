@@ -42,7 +42,7 @@ export class Wave {
   peelAt(x) { const p = this.cfg.wave, v = (1 - p.consistency) * .45;
     const run = p.sections ? 1 + 1.5 * p.sections * smooth(.3, .6, noise1(x * .075 + this.seed + 200)) * smooth(this.peak + 16, this.peak + 28, x) : 1; // fast sections: race them or go over the top
     return p.peelSpeed * run * this.blend(x, 'peel', 1) * (1 + v * noise1(x * .06 + this.seed)) * lerp(1, 7, smooth(this.end - 6, this.end + 6, x)); }
-  hollowAt(x) { x = this.fold(x); const p = this.cfg.wave; if (this.segs.length) return p.barrels && this.blend(x, 'hollow', this.kind.hollow || 0); // sections: some throw, some crumble
+  hollowAt(x) { x = this.fold(x); const p = this.cfg.wave; if (this.segs.length) return p.barrels && Math.max(this.blend(x, 'hollow', this.kind.hollow || 0), this.kind.split ? 1 - smooth(6, 12, x - this.peak) : 0); /* the peak of an A-frame throws */ // sections: some throw, some crumble
     return p.barrels && smooth(-.35, .1, 1.4 * (p.barrels - 1) + noise1(x * .045 + this.seed + 50) * (1.1 - p.consistency * .6) + (p.intensity - .55) * 1.6 + (x < this.peak + 14 ? .1 : 0)); }
   get z() { return this.breakZ + (this.t - this.startT) * this.speed; }
   ageAt(x) { x = this.fold(x); const f = clamp((x - this.peak + PRE) / DX, 0, this.tb.length - 1.001), i = f | 0;
@@ -50,7 +50,7 @@ export class Wave {
   heightAt(x) { x = this.fold(x); const p = this.cfg.wave, heave = this.kind.surge ? 1 + .16 * this.kind.surge * Math.sin(this.t * 1.25) : 1;
     const grow = lerp(.4, 1, smooth(-7, -.8, this.t - this.startT)) * smooth(0, 2.5, this.t), die = 1 - .85 * smooth(3, 9, this.t - this.endT);
     const env = smooth(this.peak - 85, this.peak - 25, x) * (1 - .8 * smooth(this.end + 30, this.end + 85, x));
-    return Math.max(.05, p.height * this.size * this.blend(x, 'high', 1) * grow * die * env * heave * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
+    return Math.max(.05, p.height * this.size * this.blend(x, 'high', 1) * grow * die * env * heave * (this.kind.split ? .94 + .3 * Math.exp(-(((x - this.peak) / 12) ** 2)) : 1) * (1 + .1 * noise1(x * .05 + this.seed + 9) + .09 * p.chop * noise1(x * .17 + this.t * .3 + this.seed) + .025 * Math.sin(x * .3 - this.t * 1.1))); }
   get dead() { return this.t > this.endT + 7; }
   update(dt) { this.t += dt; }
 

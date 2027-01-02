@@ -20,6 +20,6 @@ export class Soup {
     if (this.grip <= 0) { s.wipe('DRAGGED UNDER BY THE FOAM'); return false; }
     return true;
   }
-  pull(c) { return PULL * this.s.cfg.ride.foam * (1 + .14 * Math.min(3, this.n)) * lerp(1.15, .85, this.s.cfg.surfer.forgiving) * clamp(.6 + c.H / 10, .8, 1.06) * (1 + .05 * this.t); } // bigger waves hold on harder, and nobody can fight for ever
+  pull(c) { return PULL * (1 + .45 * Math.max(0, -this.s.wave.rise)) /* a surge sucks back as it sinks: tap hardest then */ * this.s.cfg.ride.foam * (1 + .14 * Math.min(3, this.n)) * lerp(1.15, .85, this.s.cfg.surfer.forgiving) * clamp(.6 + c.H / 10, .8, 1.06) * (1 + .05 * this.t); } // bigger waves hold on harder, and nobody can fight for ever
   free() { this.off(); this.s.balance = Math.max(this.s.balance, .75); }
 }

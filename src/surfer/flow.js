@@ -1,7 +1,7 @@
 // Flow: how well you are surfing right now, 0 to 1. It rises while you stay close to the breaking curl and link moves,
 // and leaks away out on the flat shoulder. Just holding a good line fills half of it; the rest has to be earned with turns.
 import { clamp, smooth } from '../config.js';
-const MOVES = { bottom: .03, carve: .04, top: .06, snap: .09, cutback: .11, roundhouse: .16, reentry: .09, floater: .09, over: .1, power: .1, barrel: .14, spat: .22, nose: .1, air: .14, made: .04 };
+const MOVES = { bottom: .03, carve: .04, top: .06, snap: .09, cutback: .11, roundhouse: .16, reentry: .09, floater: .09, over: .1, power: .1, barrel: .14, spat: .22, nose: .1, five: .05, coffin: .1, dropknee: .1, tailslide: .13, layback: .12, spin: .13, pigdog: .17, backdoor: .25, air: .14, made: .04 };
 export class Flow {
   constructor(s) { this.s = s; this.reset(); }
   reset() { this.v = 0; this.hot = false; this.near = 0; this.since = 9; this.best = 0; }

@@ -47,7 +47,7 @@ export const SCHEMA = {
 };
 // Kinds of wave. Slider values are laid over the defaults; the rest is what makes each one its own place to surf:
 // plan: the sections it is built from, in order (see SECTIONS). feel: multipliers on how the board rides. look: light and water (render/looks.js)
-// split: it peels both ways from the peak. chase: a second swell runs close behind. surge: the whole wave swells and sinks. slam: extra weight in a wipeout
+// split: it peels both ways from the peak. chase: a second swell runs close behind. surge: the whole wave swells and sinks. slam: extra weight in a wipeout. warn: how early the closeout is called
 // board: what they ride. cam: how it is framed. goal: what to chase on it, with three stars. tip: the one thing to know
 export const WAVES = {
   classic:  { name: 'Classic',        note: 'The all-rounder: turns, barrels and airs.', tip: 'DO A BIT OF EVERYTHING', look: 'gold',
@@ -77,7 +77,7 @@ export const WAVES = {
     height: 3.3, speed: 7.2, peelSpeed: 6, period: 2.5, consistency: .6, steepness: 1.15, length: 105, split: true, plan: ['wall', 'ramp', 'barrel'], feel: { turn: 1.18, pump: 1.2 },
     board: { l: .92, w: 1.04, a: 'teal', b: 'gold' }, cam: { d: 1.08 }, sound: .8, goal: { key: 'turns', label: 'BIG TURNS', steps: [2, 5, 9] } },
   shore:    { name: 'Shore dump',     note: 'It heaves straight onto the sand. Race a short, fast barrel and get out before it lands on you.', tip: 'RACE IT, THEN GET OUT OVER THE TOP', look: 'shore',
-    height: 3, speed: 7.6, peelSpeed: 7.4, period: 1.5, intensity: 1, barrelSize: 1.1, barrelTime: 1.1, steepness: 1.5, curvature: 1.4, consistency: .6, length: 88, plan: ['barrel'], dredge: .13, hollow: 1, tube: 1.25, slam: .3, feel: { turn: 1.15, pump: 1.25 },
+    height: 3, speed: 7.6, peelSpeed: 7.4, period: 1.5, intensity: 1, barrelSize: 1.1, barrelTime: 1.1, steepness: 1.5, curvature: 1.4, consistency: .6, length: 88, plan: ['barrel'], dredge: .13, hollow: 1, tube: 1.25, slam: .3, warn: .85, feel: { turn: 1.15, pump: 1.25 },
     board: { l: .84, w: 1.1, a: 'pink', b: 'gold' }, cam: { d: 1.06, y: -.1 }, sound: 1.3, goal: { key: 'tube', label: 'TUBE TIME', unit: 'S', steps: [1.5, 4, 7] } },
   double:   { name: 'Double-up',      note: 'A second swell catches the first. Where they meet, the wall jumps up and throws.', tip: 'BE READY WHEN IT JUMPS UP', look: 'deep',
     height: 3.4, speed: 8, peelSpeed: 6.4, period: 5, consistency: .85, steepness: 1.1, curvature: 1.2, barrelTime: 2, length: 210, chase: true, plan: ['wall', 'double', 'wall', 'double'], feel: { pump: 1.1 },
